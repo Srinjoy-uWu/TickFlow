@@ -21,7 +21,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
-    "better-sqlite3": "^9.4.3",
+    "better-sqlite3": "^13.2.0",
     "chrono-node": "^2.7.6",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",

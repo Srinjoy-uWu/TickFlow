@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { SmartListId } from '@/types'
+import type { SmartListId, Task } from '@/types'
 import { TaskItem } from './TaskItem'
 
 interface TaskListProps {
@@ -81,7 +81,7 @@ function EmptyState() {
 }
 
 interface CompletedSectionProps {
-  tasks: Array<{ id: number; title: string; completed: boolean; [key: string]: unknown }>
+  tasks: Task[]
 }
 
 function CompletedSection({ tasks }: CompletedSectionProps) {
@@ -94,7 +94,7 @@ function CompletedSection({ tasks }: CompletedSectionProps) {
         </summary>
         <div className="mt-1">
           {tasks.map((task) => (
-            <TaskItem key={task.id} task={task as Parameters<typeof TaskItem>[0]['task']} />
+            <TaskItem key={task.id} task={task} />
           ))}
         </div>
       </details>

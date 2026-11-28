@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, shell, Tray, Menu, globalShortcut } from 'electron'
+import { existsSync } from 'fs'
 import { join } from 'path'
 import { registerTaskIpcHandlers } from './ipc/tasks.ipc'
 
@@ -39,7 +40,7 @@ function createMainWindow() {
   if (process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL)
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    mainWindow.loadFile(join(__dirname, '../../dist/index.html'))
   }
 
   // Handle the close button according to the "minimise to tray" setting
@@ -52,8 +53,9 @@ function createMainWindow() {
 }
 
 function createTray() {
-  // Icon path — will be replaced with the real asset in a later phase
   const iconPath = join(__dirname, '../../resources/tray-icon.png')
+  if (!existsSync(iconPath)) return
+
   tray = new Tray(iconPath)
 
   const contextMenu = Menu.buildFromTemplate([
