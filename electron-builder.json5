@@ -7,6 +7,9 @@
     "output": "release",
     "buildResources": "resources"
   },
+  "asarUnpack": [
+    "**/*.node"
+  ],
   "files": [
     "dist",
     "dist-electron",
