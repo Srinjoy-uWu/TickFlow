@@ -24,7 +24,13 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Lists & Folders CRUD in SQLite and Sidebar (with colour picker and live task counts)
 - Full Right Panel Task Detail inspector (title, due date/time, repeat, priority, list, tags, subtasks, description, delete)
 - Global search (`Ctrl+K`) and Quick-Add modal (`Ctrl+Shift+N`)
-- Light / Dark theme toggle in Sidebar
+- Light / Dark theme toggle in Sidebar (persisted in `localStorage`)
+- Task row hover quick-actions (Schedule Today, Cycle Priority, Delete), sorting toolbar, and drag-to-resize sidebar
+- Kanban Board view (`@dnd-kit`) with drag-and-drop columns (To Do / In Progress / Done)
+- Calendar view (`react-big-calendar`) with Month / Week / Day / Agenda modes
+- Timeline view (14-day horizontal schedule grid)
+- Tags sidebar section with live task counts and filtering
+- Custom Smart Filters builder modal persisted to SQLite
 - Task completion with animated checkbox
 - Due date badges (colour-coded: overdue / today / future)
 - Priority flag display (red / amber / indigo)

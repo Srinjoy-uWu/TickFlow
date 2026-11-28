@@ -8,6 +8,7 @@ import type {
   CreateListInput,
   CreateFolderInput,
   ViewType,
+  CustomFilterConfig,
 } from '../../../src/types'
 
 function now(): string {
@@ -57,6 +58,36 @@ export function registerListIpcHandlers() {
 
     return listRows.map((row) => rowToList(row, countsByList.get(row.id) ?? 0))
   })
+
+  ipcMain.handle('lists:getSmartLists', (): TaskList[] => {
+    const rows = db
+      .select()
+      .from(lists)
+      .where(eq(lists.isSmartList, true))
+      .orderBy(asc(lists.sortOrder), asc(lists.id))
+      .all()
+    return rows.map((row) => rowToList(row, 0))
+  })
+
+  ipcMain.handle(
+    'lists:createSmartList',
+    (_event, input: { name: string; color?: string; filter: CustomFilterConfig }): TaskList => {
+      const created = db
+        .insert(lists)
+        .values({
+          name: input.name.trim(),
+          color: input.color ?? '#7066EE',
+          icon: 'filter',
+          isSmartList: true,
+          smartFilterJson: JSON.stringify(input.filter),
+          createdAt: now(),
+        })
+        .returning()
+        .get()
+
+      return rowToList(created, 0)
+    }
+  )
 
   ipcMain.handle('lists:create', (_event, input: CreateListInput) => {
     const created = db

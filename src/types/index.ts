@@ -106,6 +106,20 @@ export type SmartListId =
   | 'high-priority'
   | 'completed'
 
+export type ActiveToolView = 'calendar' | 'habits' | 'pomodoro' | 'stats' | 'ai-planner' | null
+
+export interface CustomFilterConfig {
+  priority?: Priority | 'any'
+  tag?: string
+  listId?: number | null
+  dateRange?: 'any' | 'today' | 'next7days' | 'overdue'
+}
+
+export interface TagSummary {
+  name: string
+  count: number
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Habits
 // ─────────────────────────────────────────────────────────────────────────────

@@ -8,6 +8,8 @@ import type {
   CreateListInput,
   CreateFolderInput,
   ViewType,
+  CustomFilterConfig,
+  TagSummary,
 } from './types'
 
 /**
@@ -28,6 +30,10 @@ declare global {
         getById: (taskId: number) => Promise<Task | null>
         search: (query: string) => Promise<Task[]>
         getSmartCounts: () => Promise<Record<string, number>>
+        getAllTags: () => Promise<TagSummary[]>
+        getByTag: (tag: string) => Promise<Task[]>
+        getByCustomFilter: (filterJson: string) => Promise<Task[]>
+        getScheduled: () => Promise<Task[]>
         getByList: (listId: number) => Promise<Task[]>
         getBySmartList: (smartListId: SmartListId) => Promise<Task[]>
         getSubtasks: (parentTaskId: number) => Promise<Task[]>
@@ -41,6 +47,12 @@ declare global {
 
       lists: {
         getAll: () => Promise<TaskList[]>
+        getSmartLists: () => Promise<TaskList[]>
+        createSmartList: (input: {
+          name: string
+          color?: string
+          filter: CustomFilterConfig
+        }) => Promise<TaskList>
         create: (input: CreateListInput) => Promise<TaskList>
         update: (input: {
           id: number

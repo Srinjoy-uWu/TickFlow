@@ -9,6 +9,8 @@ import type {
   CreateListInput,
   CreateFolderInput,
   ViewType,
+  CustomFilterConfig,
+  TagSummary,
 } from '../../src/types'
 
 /**
@@ -36,6 +38,18 @@ contextBridge.exposeInMainWorld('api', {
 
     getSmartCounts: (): Promise<Record<string, number>> =>
       ipcRenderer.invoke('tasks:getSmartCounts'),
+
+    getAllTags: (): Promise<TagSummary[]> =>
+      ipcRenderer.invoke('tasks:getAllTags'),
+
+    getByTag: (tag: string): Promise<Task[]> =>
+      ipcRenderer.invoke('tasks:getByTag', tag),
+
+    getByCustomFilter: (filterJson: string): Promise<Task[]> =>
+      ipcRenderer.invoke('tasks:getByCustomFilter', filterJson),
+
+    getScheduled: (): Promise<Task[]> =>
+      ipcRenderer.invoke('tasks:getScheduled'),
 
     getByList: (listId: number): Promise<Task[]> =>
       ipcRenderer.invoke('tasks:getByList', listId),
@@ -69,6 +83,16 @@ contextBridge.exposeInMainWorld('api', {
   lists: {
     getAll: (): Promise<TaskList[]> =>
       ipcRenderer.invoke('lists:getAll'),
+
+    getSmartLists: (): Promise<TaskList[]> =>
+      ipcRenderer.invoke('lists:getSmartLists'),
+
+    createSmartList: (input: {
+      name: string
+      color?: string
+      filter: CustomFilterConfig
+    }): Promise<TaskList> =>
+      ipcRenderer.invoke('lists:createSmartList', input),
 
     create: (input: CreateListInput): Promise<TaskList> =>
       ipcRenderer.invoke('lists:create', input),

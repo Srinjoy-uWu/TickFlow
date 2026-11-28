@@ -6,6 +6,7 @@ import { Sidebar } from '@components/layout/Sidebar'
 import { MainPanel } from '@components/layout/MainPanel'
 import { RightPanel } from '@components/layout/RightPanel'
 import { QuickAddModal } from '@components/tasks/QuickAddModal'
+import { SmartFilterModal } from '@components/tasks/SmartFilterModal'
 
 /**
  * Root application component.
@@ -61,6 +62,7 @@ export default function App() {
       </div>
 
       <QuickAddModal />
+      <SmartFilterModal />
       <Toaster position="bottom-right" richColors />
     </div>
   )

@@ -133,3 +133,44 @@ input, textarea, [contenteditable], .selectable {
   color: var(--color-text-secondary);
   transition: color 0.3s ease, text-decoration 0.3s ease;
 }
+
+/* ── Calendar theme overrides (react-big-calendar) ────────────────────────── */
+
+.tickflow-calendar .rbc-calendar {
+  color: var(--color-text-primary);
+  font-family: inherit;
+}
+
+.tickflow-calendar .rbc-toolbar button {
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+  background-color: var(--color-bg-surface);
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.tickflow-calendar .rbc-toolbar button:hover,
+.tickflow-calendar .rbc-toolbar button.rbc-active {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.tickflow-calendar .rbc-month-view,
+.tickflow-calendar .rbc-time-view,
+.tickflow-calendar .rbc-agenda-view,
+.tickflow-calendar .rbc-header,
+.tickflow-calendar .rbc-day-bg,
+.tickflow-calendar .rbc-time-content,
+.tickflow-calendar .rbc-timeslot-group {
+  border-color: var(--color-border);
+}
+
+.tickflow-calendar .rbc-off-range-bg {
+  background-color: var(--color-bg-app);
+}
+
+.tickflow-calendar .rbc-today {
+  background-color: var(--color-primary-light);
+}
+

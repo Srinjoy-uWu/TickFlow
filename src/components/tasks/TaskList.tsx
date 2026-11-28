@@ -1,26 +1,38 @@
 import { useQuery } from '@tanstack/react-query'
 import { useUIStore } from '@stores/ui.store'
 import { sortTasks, splitActiveAndCompleted } from '@lib/taskUtils'
+import { KanbanBoard } from '@components/kanban/KanbanBoard'
+import { TimelineView } from '@components/calendar/TimelineView'
 import type { SmartListId, Task } from '@/types'
 import { TaskItem } from './TaskItem'
 
 interface TaskListProps {
   smartListId?: SmartListId
   listId?: number
+  tag?: string
+  customFilterJson?: string
   searchQuery?: string
 }
 
 /**
- * Fetches and renders the task list for the active view.
- * Separates active tasks from completed tasks, with the completed section
- * collapsed by default (like TickTick).
+ * Fetches and renders tasks for the active view in List, Kanban, or Timeline mode.
  */
-export function TaskList({ smartListId, listId, searchQuery }: TaskListProps) {
-  const sortBy = useUIStore((state) => state.sortBy)
+export function TaskList({
+  smartListId,
+  listId,
+  tag,
+  customFilterJson,
+  searchQuery,
+}: TaskListProps) {
+  const { sortBy, viewType } = useUIStore()
   const trimmedSearch = searchQuery?.trim() ?? ''
 
   const queryKey = trimmedSearch
     ? ['tasks', 'search', trimmedSearch]
+    : tag
+    ? ['tasks', 'tag', tag]
+    : customFilterJson
+    ? ['tasks', 'filter', customFilterJson]
     : smartListId
     ? ['tasks', 'smart', smartListId]
     : ['tasks', 'list', listId]
@@ -29,6 +41,8 @@ export function TaskList({ smartListId, listId, searchQuery }: TaskListProps) {
     queryKey,
     queryFn: () => {
       if (trimmedSearch) return window.api.tasks.search(trimmedSearch)
+      if (tag) return window.api.tasks.getByTag(tag)
+      if (customFilterJson) return window.api.tasks.getByCustomFilter(customFilterJson)
       if (smartListId) return window.api.tasks.getBySmartList(smartListId)
       if (listId !== undefined) return window.api.tasks.getByList(listId)
       return Promise.resolve([])
@@ -37,6 +51,14 @@ export function TaskList({ smartListId, listId, searchQuery }: TaskListProps) {
 
   if (isLoading) {
     return <TaskListSkeleton />
+  }
+
+  if (viewType === 'kanban' && !trimmedSearch) {
+    return <KanbanBoard tasks={tasks} />
+  }
+
+  if (viewType === 'timeline' && !trimmedSearch) {
+    return <TimelineView tasks={tasks} />
   }
 
   if (tasks.length === 0) {

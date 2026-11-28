@@ -21,12 +21,14 @@ import {
   Moon,
   Trash2,
   X,
+  Filter,
+  Tag,
 } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
-import type { SmartListId, TaskList, Folder } from '@/types'
+import type { SmartListId, TagSummary, TaskList, Folder } from '@/types'
 
 const LIST_COLORS = ['#4772FA', '#34C759', '#FF9500', '#FF3B30', '#7066EE', '#00C7BE']
 
@@ -60,7 +62,9 @@ export function Sidebar() {
     >
       <SearchBar />
       <SmartListsSection />
+      <CustomFiltersSection />
       <MyListsSection />
+      <TagsSection />
       <ToolLinksSection />
       <SidebarFooter />
 
@@ -156,6 +160,75 @@ function SmartListsSection() {
           isActive={!isSearching && activeSmartListId === item.id}
           onClick={() => setActiveSmartList(item.id)}
         />
+      ))}
+    </section>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Custom Smart Filters
+// ─────────────────────────────────────────────────────────────────────────────
+
+function CustomFiltersSection() {
+  const queryClient = useQueryClient()
+  const {
+    activeCustomFilterId,
+    searchQuery,
+    setActiveCustomFilter,
+    setActiveSmartList,
+    setFilterModalOpen,
+  } = useUIStore()
+  const isSearching = searchQuery.trim().length > 0
+
+  const { data: smartLists = [] } = useQuery<TaskList[]>({
+    queryKey: ['smart-lists'],
+    queryFn: () => window.api.lists.getSmartLists(),
+  })
+
+  const deleteFilter = useMutation({
+    mutationFn: (id: number) => window.api.lists.delete(id),
+    onSuccess: (_res, deletedId) => {
+      if (activeCustomFilterId === deletedId) setActiveSmartList('today')
+      queryClient.invalidateQueries({ queryKey: ['smart-lists'] })
+      toast.success('Filter deleted')
+    },
+  })
+
+  return (
+    <section className="py-1">
+      <div className="flex items-center justify-between px-4 py-1">
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-text-secondary)]">
+          Filters
+        </span>
+        <button
+          aria-label="New smart filter"
+          title="New smart filter"
+          onClick={() => setFilterModalOpen(true)}
+          className="text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors"
+        >
+          <Plus size={14} />
+        </button>
+      </div>
+
+      {smartLists.map((filter) => (
+        <div key={filter.id} className="group relative flex items-center">
+          <SidebarItem
+            icon={<Filter size={15} style={{ color: filter.color }} />}
+            label={filter.name}
+            isActive={!isSearching && activeCustomFilterId === filter.id}
+            onClick={() => setActiveCustomFilter(filter.id)}
+          />
+          <button
+            aria-label={`Delete ${filter.name}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              deleteFilter.mutate(filter.id)
+            }}
+            className="opacity-0 group-hover:opacity-100 absolute right-2 p-1 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-overdue)] bg-[var(--color-bg-sidebar)] transition-opacity"
+          >
+            <Trash2 size={12} />
+          </button>
+        </div>
       ))}
     </section>
   )
@@ -332,7 +405,7 @@ function MyListsSection() {
               isCollapsed={collapsedFolders.has(folder.id)}
               onToggle={() => toggleFolder(folder.id)}
               activeListId={isSearching ? null : activeListId}
-              onSelectList={setActiveList}
+              onSelectList={(id, vt) => setActiveList(id, vt)}
               onDeleteList={(id) => deleteList.mutate(id)}
             />
           ))}
@@ -342,7 +415,7 @@ function MyListsSection() {
               key={list.id}
               list={list}
               isActive={!isSearching && activeListId === list.id}
-              onSelect={() => setActiveList(list.id)}
+              onSelect={() => setActiveList(list.id, list.viewType)}
               onDelete={() => deleteList.mutate(list.id)}
             />
           ))}
@@ -358,7 +431,7 @@ interface FolderGroupProps {
   isCollapsed: boolean
   onToggle: () => void
   activeListId: number | null
-  onSelectList: (id: number) => void
+  onSelectList: (id: number, viewType: TaskList['viewType']) => void
   onDeleteList: (id: number) => void
 }
 
@@ -388,7 +461,7 @@ function FolderGroup({
             <ListRow
               list={list}
               isActive={activeListId === list.id}
-              onSelect={() => onSelectList(list.id)}
+              onSelect={() => onSelectList(list.id, list.viewType)}
               onDelete={() => onDeleteList(list.id)}
             />
           </div>
@@ -434,12 +507,45 @@ function ListRow({ list, isActive, onSelect, onDelete }: ListRowProps) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tool links — upcoming phases
+// Tags
+// ─────────────────────────────────────────────────────────────────────────────
+
+function TagsSection() {
+  const { activeTag, searchQuery, setActiveTag } = useUIStore()
+  const isSearching = searchQuery.trim().length > 0
+
+  const { data: tags = [] } = useQuery<TagSummary[]>({
+    queryKey: ['tasks', 'tags'],
+    queryFn: () => window.api.tasks.getAllTags(),
+  })
+
+  if (tags.length === 0) return null
+
+  return (
+    <section className="py-1">
+      <SectionLabel>Tags</SectionLabel>
+      {tags.map((tag) => (
+        <SidebarItem
+          key={tag.name}
+          icon={<Tag size={14} />}
+          label={`#${tag.name}`}
+          badge={tag.count}
+          isActive={!isSearching && activeTag === tag.name}
+          onClick={() => setActiveTag(tag.name)}
+        />
+      ))}
+    </section>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tool links — Calendar (Phase 2) + upcoming phases
 // ─────────────────────────────────────────────────────────────────────────────
 
 function ToolLinksSection() {
+  const { activeToolView, setActiveToolView } = useUIStore()
+
   const tools = [
-    { label: 'Calendar',   icon: <Calendar size={16} />,  phase: 'Phase 2' },
     { label: 'Habits',     icon: <Flame size={16} />,     phase: 'Phase 3' },
     { label: 'Pomodoro',   icon: <Timer size={16} />,     phase: 'Phase 3' },
     { label: 'Statistics', icon: <BarChart2 size={16} />, phase: 'Phase 3' },
@@ -448,6 +554,12 @@ function ToolLinksSection() {
 
   return (
     <section className="mt-auto py-1 border-t border-[var(--color-border)]">
+      <SidebarItem
+        icon={<Calendar size={16} />}
+        label="Calendar"
+        isActive={activeToolView === 'calendar'}
+        onClick={() => setActiveToolView('calendar')}
+      />
       {tools.map((tool) => (
         <SidebarItem
           key={tool.label}

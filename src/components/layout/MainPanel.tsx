@@ -1,9 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
-import { ArrowUpDown } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowUpDown, Calendar, Columns3, GanttChart, List } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
-import { TaskList } from '@components/tasks/TaskList'
+import { TaskList as TaskListView } from '@components/tasks/TaskList'
 import { QuickAddBar } from '@components/tasks/QuickAddBar'
+import { CalendarView } from '@components/calendar/CalendarView'
 import type { TaskSortBy } from '@lib/taskUtils'
+import type { TaskList, ViewType } from '@/types'
 
 const SMART_LIST_TITLES: Record<string, string> = {
   inbox:           'Inbox',
@@ -22,37 +24,99 @@ const SORT_OPTIONS: { value: TaskSortBy; label: string }[] = [
   { value: 'title',    label: 'Title (A–Z)' },
 ]
 
+const VIEW_MODES: { value: ViewType; label: string; icon: React.ReactNode }[] = [
+  { value: 'list',     label: 'List',     icon: <List size={14} /> },
+  { value: 'kanban',   label: 'Kanban',   icon: <Columns3 size={14} /> },
+  { value: 'timeline', label: 'Timeline', icon: <GanttChart size={14} /> },
+]
+
 /**
- * Middle panel — shows the task list for the currently selected list, smart list, or search query.
+ * Middle panel — renders CalendarView or the active task list (List / Kanban / Timeline).
  */
 export function MainPanel() {
-  const { activeSmartListId, activeListId, searchQuery, sortBy, setSortBy } = useUIStore()
+  const queryClient = useQueryClient()
+  const {
+    activeSmartListId,
+    activeListId,
+    activeTag,
+    activeCustomFilterId,
+    activeToolView,
+    searchQuery,
+    sortBy,
+    viewType,
+    setSortBy,
+    setViewType,
+  } = useUIStore()
 
-  const { data: lists = [] } = useQuery({
+  const { data: lists = [] } = useQuery<TaskList[]>({
     queryKey: ['lists'],
     queryFn: () => window.api.lists.getAll(),
   })
+
+  const { data: smartLists = [] } = useQuery<TaskList[]>({
+    queryKey: ['smart-lists'],
+    queryFn: () => window.api.lists.getSmartLists(),
+  })
+
+  const updateListView = useMutation({
+    mutationFn: ({ id, nextView }: { id: number; nextView: ViewType }) =>
+      window.api.lists.update({ id, viewType: nextView }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lists'] })
+    },
+  })
+
+  if (activeToolView === 'calendar') {
+    return (
+      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
+        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
+          <Calendar size={20} className="text-[var(--color-primary)]" />
+          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
+            Calendar
+          </h1>
+        </div>
+        <CalendarView />
+      </main>
+    )
+  }
 
   const activeList = activeListId !== null
     ? lists.find((l) => l.id === activeListId)
     : undefined
 
+  const activeCustomFilter = activeCustomFilterId !== null
+    ? smartLists.find((f) => f.id === activeCustomFilterId)
+    : undefined
+
   const trimmedSearch = searchQuery.trim()
   const title = trimmedSearch
     ? `Search: "${trimmedSearch}"`
+    : activeTag
+    ? `#${activeTag}`
+    : activeCustomFilter
+    ? activeCustomFilter.name
     : activeSmartListId
     ? SMART_LIST_TITLES[activeSmartListId] ?? 'Tasks'
     : activeList?.name ?? 'List'
+
+  const handleViewChange = (nextView: ViewType) => {
+    setViewType(nextView)
+    if (activeList) {
+      updateListView.mutate({ id: activeList.id, nextView })
+    }
+  }
 
   return (
     <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
       {/* Panel header */}
       <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          {activeList && !trimmedSearch && (
+          {(activeList || activeCustomFilter) && !trimmedSearch && (
             <span
               className="w-3 h-3 rounded-full shrink-0"
-              style={{ backgroundColor: activeList.color }}
+              style={{
+                backgroundColor: activeList?.color ?? activeCustomFilter?.color ?? '#4772FA',
+              }}
             />
           )}
           <h1 className="text-[24px] font-bold text-[var(--color-text-primary)] truncate">
@@ -60,36 +124,67 @@ export function MainPanel() {
           </h1>
         </div>
 
-        {/* Sort selector */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <ArrowUpDown size={13} className="text-[var(--color-text-secondary)]" />
-          <select
-            aria-label="Sort tasks"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as TaskSortBy)}
-            className="bg-transparent text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] border border-[var(--color-border)] rounded-md px-2 py-1 cursor-pointer outline-none"
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option
-                key={opt.value}
-                value={opt.value}
-                className="bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
+        <div className="flex items-center gap-2 shrink-0">
+          {/* View mode switcher */}
+          {!trimmedSearch && (
+            <div className="flex items-center rounded-lg border border-[var(--color-border)] p-0.5 bg-[var(--color-bg-app)]">
+              {VIEW_MODES.map((mode) => (
+                <button
+                  key={mode.value}
+                  type="button"
+                  title={mode.label}
+                  aria-label={`${mode.label} view`}
+                  onClick={() => handleViewChange(mode.value)}
+                  className={`flex items-center gap-1 px-2 py-1 rounded-md text-[12px] font-medium transition-colors ${
+                    viewType === mode.value
+                      ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)] shadow-sm'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                  }`}
+                >
+                  {mode.icon}
+                  <span className="hidden sm:inline">{mode.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Sort selector */}
+          {viewType === 'list' && (
+            <div className="flex items-center gap-1.5">
+              <ArrowUpDown size={13} className="text-[var(--color-text-secondary)]" />
+              <select
+                aria-label="Sort tasks"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as TaskSortBy)}
+                className="bg-transparent text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] border border-[var(--color-border)] rounded-md px-2 py-1 cursor-pointer outline-none"
               >
-                {opt.label}
-              </option>
-            ))}
-          </select>
+                {SORT_OPTIONS.map((opt) => (
+                  <option
+                    key={opt.value}
+                    value={opt.value}
+                    className="bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
+                  >
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Task list — scrollable */}
+      {/* Content — scrollable */}
       <div className="flex-1 overflow-y-auto px-4">
         {trimmedSearch ? (
-          <TaskList searchQuery={trimmedSearch} />
+          <TaskListView searchQuery={trimmedSearch} />
+        ) : activeTag ? (
+          <TaskListView tag={activeTag} />
+        ) : activeCustomFilter?.smartFilterJson ? (
+          <TaskListView customFilterJson={activeCustomFilter.smartFilterJson} />
         ) : activeSmartListId ? (
-          <TaskList smartListId={activeSmartListId} />
+          <TaskListView smartListId={activeSmartListId} />
         ) : activeListId !== null ? (
-          <TaskList listId={activeListId} />
+          <TaskListView listId={activeListId} />
         ) : null}
       </div>
 

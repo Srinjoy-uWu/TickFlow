@@ -7,7 +7,10 @@ import type {
   CreateTaskInput,
   UpdateTaskInput,
   SmartListId,
+  CustomFilterConfig,
+  TagSummary,
 } from '../../../src/types'
+import { extractUniqueTagsWithCounts, matchesCustomFilter } from '../../../src/lib/filterUtils'
 
 /**
  * Converts a raw database row into a Task object the renderer can consume.
@@ -112,6 +115,46 @@ export function registerTaskIpcHandlers() {
       all: active.length,
       'high-priority': active.filter((t) => t.priority === 'high').length,
     }
+  })
+
+  /**
+   * Return all unique tags with their active task counts.
+   */
+  ipcMain.handle('tasks:getAllTags', (): TagSummary[] => {
+    const rows = db
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.completed, false), isNull(tasks.parentTaskId)))
+      .all()
+    return extractUniqueTagsWithCounts(rows.map(rowToTask))
+  })
+
+  /**
+   * Fetch all tasks containing a specific tag.
+   */
+  ipcMain.handle('tasks:getByTag', (_event, tag: string): Task[] => {
+    const target = tag.trim().toLowerCase()
+    const rows = db.select().from(tasks).where(isNull(tasks.parentTaskId)).all()
+    return rows
+      .map(rowToTask)
+      .filter((t) => t.tags.some((existing) => existing.toLowerCase() === target))
+  })
+
+  /**
+   * Fetch tasks matching a saved custom smart filter JSON.
+   */
+  ipcMain.handle('tasks:getByCustomFilter', (_event, filterJson: string): Task[] => {
+    const filter = JSON.parse(filterJson) as CustomFilterConfig
+    const rows = db.select().from(tasks).where(isNull(tasks.parentTaskId)).all()
+    return rows.map(rowToTask).filter((t) => matchesCustomFilter(t, filter))
+  })
+
+  /**
+   * Fetch all top-level tasks that have a dueDate or startDate (for Calendar & Timeline views).
+   */
+  ipcMain.handle('tasks:getScheduled', (): Task[] => {
+    const rows = db.select().from(tasks).where(isNull(tasks.parentTaskId)).all()
+    return rows.map(rowToTask).filter((t) => t.dueDate !== null || t.startDate !== null)
   })
 
   /**
