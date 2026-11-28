@@ -545,13 +545,6 @@ function TagsSection() {
 function ToolLinksSection() {
   const { activeToolView, setActiveToolView } = useUIStore()
 
-  const tools = [
-    { label: 'Habits',     icon: <Flame size={16} />,     phase: 'Phase 3' },
-    { label: 'Pomodoro',   icon: <Timer size={16} />,     phase: 'Phase 3' },
-    { label: 'Statistics', icon: <BarChart2 size={16} />, phase: 'Phase 3' },
-    { label: 'AI Planner', icon: <Bot size={16} />,       phase: 'Phase 4' },
-  ]
-
   return (
     <section className="mt-auto py-1 border-t border-[var(--color-border)]">
       <SidebarItem
@@ -560,15 +553,30 @@ function ToolLinksSection() {
         isActive={activeToolView === 'calendar'}
         onClick={() => setActiveToolView('calendar')}
       />
-      {tools.map((tool) => (
-        <SidebarItem
-          key={tool.label}
-          icon={tool.icon}
-          label={tool.label}
-          isActive={false}
-          onClick={() => toast.info(`${tool.label} is coming in ${tool.phase}`)}
-        />
-      ))}
+      <SidebarItem
+        icon={<Flame size={16} />}
+        label="Habits"
+        isActive={activeToolView === 'habits'}
+        onClick={() => setActiveToolView('habits')}
+      />
+      <SidebarItem
+        icon={<Timer size={16} />}
+        label="Pomodoro"
+        isActive={activeToolView === 'pomodoro'}
+        onClick={() => setActiveToolView('pomodoro')}
+      />
+      <SidebarItem
+        icon={<BarChart2 size={16} />}
+        label="Statistics"
+        isActive={activeToolView === 'stats'}
+        onClick={() => setActiveToolView('stats')}
+      />
+      <SidebarItem
+        icon={<Bot size={16} />}
+        label="AI Planner"
+        isActive={false}
+        onClick={() => toast.info('AI Planner is coming in Phase 4')}
+      />
     </section>
   )
 }

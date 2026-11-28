@@ -120,6 +120,11 @@ export interface TagSummary {
   count: number
 }
 
+export interface HabitWithLogs extends Habit {
+  todayCount: number
+  logs: HabitLog[]
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Habits
 // ─────────────────────────────────────────────────────────────────────────────

@@ -158,6 +158,14 @@ export function registerTaskIpcHandlers() {
   })
 
   /**
+   * Fetch all top-level tasks (used by the Statistics dashboard).
+   */
+  ipcMain.handle('tasks:getAllForStats', (): Task[] => {
+    const rows = db.select().from(tasks).where(isNull(tasks.parentTaskId)).all()
+    return rows.map(rowToTask)
+  })
+
+  /**
    * Fetch tasks for a regular list by its numeric ID.
    */
   ipcMain.handle('tasks:getByList', (_event, listId: number) => {

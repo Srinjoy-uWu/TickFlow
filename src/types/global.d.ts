@@ -10,6 +10,9 @@ import type {
   ViewType,
   CustomFilterConfig,
   TagSummary,
+  HabitWithLogs,
+  CreateHabitInput,
+  PomodoroSession,
 } from './types'
 
 /**
@@ -34,6 +37,7 @@ declare global {
         getByTag: (tag: string) => Promise<Task[]>
         getByCustomFilter: (filterJson: string) => Promise<Task[]>
         getScheduled: () => Promise<Task[]>
+        getAllForStats: () => Promise<Task[]>
         getByList: (listId: number) => Promise<Task[]>
         getBySmartList: (smartListId: SmartListId) => Promise<Task[]>
         getSubtasks: (parentTaskId: number) => Promise<Task[]>
@@ -68,6 +72,19 @@ declare global {
         getAll: () => Promise<Folder[]>
         create: (input: CreateFolderInput) => Promise<Folder>
         delete: (folderId: number) => Promise<{ success: boolean }>
+      }
+
+      habits: {
+        getAll: () => Promise<HabitWithLogs[]>
+        create: (input: CreateHabitInput) => Promise<HabitWithLogs>
+        toggleCheckIn: (habitId: number, dateStr?: string) => Promise<{ count: number }>
+        delete: (habitId: number) => Promise<{ success: boolean }>
+      }
+
+      pomodoro: {
+        startSession: (input: { taskId?: number | null; durationMinutes: number }) => Promise<PomodoroSession>
+        completeSession: (sessionId: number) => Promise<PomodoroSession>
+        getSessions: (days?: number) => Promise<PomodoroSession[]>
       }
 
       on: (channel: string, callback: (...args: unknown[]) => void) => void

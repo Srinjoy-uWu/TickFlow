@@ -11,6 +11,9 @@ import type {
   ViewType,
   CustomFilterConfig,
   TagSummary,
+  HabitWithLogs,
+  CreateHabitInput,
+  PomodoroSession,
 } from '../../src/types'
 
 /**
@@ -50,6 +53,9 @@ contextBridge.exposeInMainWorld('api', {
 
     getScheduled: (): Promise<Task[]> =>
       ipcRenderer.invoke('tasks:getScheduled'),
+
+    getAllForStats: (): Promise<Task[]> =>
+      ipcRenderer.invoke('tasks:getAllForStats'),
 
     getByList: (listId: number): Promise<Task[]> =>
       ipcRenderer.invoke('tasks:getByList', listId),
@@ -119,6 +125,33 @@ contextBridge.exposeInMainWorld('api', {
 
     delete: (folderId: number): Promise<{ success: boolean }> =>
       ipcRenderer.invoke('folders:delete', folderId),
+  },
+
+  // ── Habits ─────────────────────────────────────────────────────────────────
+  habits: {
+    getAll: (): Promise<HabitWithLogs[]> =>
+      ipcRenderer.invoke('habits:getAll'),
+
+    create: (input: CreateHabitInput): Promise<HabitWithLogs> =>
+      ipcRenderer.invoke('habits:create', input),
+
+    toggleCheckIn: (habitId: number, dateStr?: string): Promise<{ count: number }> =>
+      ipcRenderer.invoke('habits:toggleCheckIn', habitId, dateStr),
+
+    delete: (habitId: number): Promise<{ success: boolean }> =>
+      ipcRenderer.invoke('habits:delete', habitId),
+  },
+
+  // ── Pomodoro ───────────────────────────────────────────────────────────────
+  pomodoro: {
+    startSession: (input: { taskId?: number | null; durationMinutes: number }): Promise<PomodoroSession> =>
+      ipcRenderer.invoke('pomodoro:startSession', input),
+
+    completeSession: (sessionId: number): Promise<PomodoroSession> =>
+      ipcRenderer.invoke('pomodoro:completeSession', sessionId),
+
+    getSessions: (days?: number): Promise<PomodoroSession[]> =>
+      ipcRenderer.invoke('pomodoro:getSessions', days),
   },
 
   // ── Events from main → renderer ────────────────────────────────────────────

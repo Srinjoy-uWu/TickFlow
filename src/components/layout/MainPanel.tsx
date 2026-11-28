@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpDown, Calendar, Columns3, GanttChart, List } from 'lucide-react'
+import { ArrowUpDown, BarChart2, Calendar, Columns3, Flame, GanttChart, List, Timer } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
 import { TaskList as TaskListView } from '@components/tasks/TaskList'
 import { QuickAddBar } from '@components/tasks/QuickAddBar'
 import { CalendarView } from '@components/calendar/CalendarView'
+import { HabitsView } from '@components/habits/HabitsView'
+import { PomodoroView } from '@components/pomodoro/PomodoroView'
+import { StatsPage } from '@components/stats/StatsPage'
 import type { TaskSortBy } from '@lib/taskUtils'
 import type { TaskList, ViewType } from '@/types'
 
@@ -76,6 +79,48 @@ export function MainPanel() {
           </h1>
         </div>
         <CalendarView />
+      </main>
+    )
+  }
+
+  if (activeToolView === 'habits') {
+    return (
+      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
+        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
+          <Flame size={20} className="text-[#FF9500]" />
+          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
+            Habits
+          </h1>
+        </div>
+        <HabitsView />
+      </main>
+    )
+  }
+
+  if (activeToolView === 'pomodoro') {
+    return (
+      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
+        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
+          <Timer size={20} className="text-[var(--color-primary)]" />
+          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
+            Pomodoro Focus
+          </h1>
+        </div>
+        <PomodoroView />
+      </main>
+    )
+  }
+
+  if (activeToolView === 'stats') {
+    return (
+      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
+        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
+          <BarChart2 size={20} className="text-[var(--color-accent)]" />
+          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
+            Statistics
+          </h1>
+        </div>
+        <StatsPage />
       </main>
     )
   }

@@ -7,6 +7,13 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.3.0] - 2026-11-28
+
+### Added
+- Habit Tracker view with daily check-ins, target counts, streaks, and 7-day history dots
+- Pomodoro Focus timer (Focus / Short Break / Long Break), task linking, and offline Web Audio ambient sounds
+- Statistics & Analytics dashboard (KPI cards, 14-day completion & focus charts, 28-day heatmap)
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
