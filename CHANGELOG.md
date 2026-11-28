@@ -7,6 +7,13 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.3.1] - 2026-11-29
+
+### Changed
+- Moved Quick-Add bar to the top of the task list (TickTick-style) with hover/focus glow
+- Added type-anywhere and click-blank-space auto-focus for Quick-Add
+- Added tactile hover glow, scale micro-interactions, and slide-in Right Panel animation
+
 ## [0.3.0] - 2026-11-28
 
 ### Added
