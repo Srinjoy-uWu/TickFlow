@@ -34,20 +34,44 @@ const LIST_COLORS = ['#4772FA', '#34C759', '#FF9500', '#FF3B30', '#7066EE', '#00
  * Left sidebar — the primary navigation panel.
  */
 export function Sidebar() {
+  const { sidebarWidth, setSidebarWidth } = useUIStore()
+
+  const startResizing = (e: React.MouseEvent) => {
+    e.preventDefault()
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      setSidebarWidth(moveEvent.clientX)
+    }
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
+  }
+
   return (
     <aside
       className="
-        flex flex-col shrink-0 overflow-y-auto
+        relative flex flex-col shrink-0 overflow-y-auto
         bg-[var(--color-bg-sidebar)]
         border-r border-[var(--color-border)]
       "
-      style={{ width: 'var(--sidebar-width)' }}
+      style={{ width: `${sidebarWidth}px` }}
     >
       <SearchBar />
       <SmartListsSection />
       <MyListsSection />
       <ToolLinksSection />
       <SidebarFooter />
+
+      {/* Drag-to-resize handle */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+        onMouseDown={startResizing}
+        className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[var(--color-primary)] transition-colors"
+      />
     </aside>
   )
 }

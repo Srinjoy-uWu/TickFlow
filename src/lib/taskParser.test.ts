@@ -33,4 +33,19 @@ describe('parseTaskInput', () => {
     expect(result.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(result.dueTime).toBeNull()
   })
+
+  it('handles tokens at the beginning of the input and normalizes tag casing', () => {
+    const result = parseTaskInput('#Work !2 ^Projects Finish quarterly report')
+
+    expect(result.title).toBe('Finish quarterly report')
+    expect(result.priority).toBe('medium')
+    expect(result.tags).toEqual(['work'])
+    expect(result.listName).toBe('Projects')
+  })
+
+  it('falls back to trimmed raw text if only tokens were entered', () => {
+    const result = parseTaskInput('  !high  ')
+    expect(result.title).toBe('!high')
+    expect(result.priority).toBe('high')
+  })
 })

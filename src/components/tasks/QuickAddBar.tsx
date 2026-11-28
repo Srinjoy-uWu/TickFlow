@@ -1,4 +1,4 @@
-import { useState, useRef, KeyboardEvent } from 'react'
+import { useState, useRef, useEffect, KeyboardEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, addDays } from 'date-fns'
@@ -19,6 +19,18 @@ export function QuickAddBar() {
   const [parsed, setParsed] = useState<ParsedTaskInput | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
+
+  // Focus the quick-add input on Ctrl+N / Cmd+N
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault()
+        inputRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
   const { activeListId, activeSmartListId, searchQuery, setSelectedTask } = useUIStore()
 
   const { data: lists = [] } = useQuery({

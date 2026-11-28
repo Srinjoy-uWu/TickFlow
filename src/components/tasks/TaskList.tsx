@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { useUIStore } from '@stores/ui.store'
+import { sortTasks, splitActiveAndCompleted } from '@lib/taskUtils'
 import type { SmartListId, Task } from '@/types'
 import { TaskItem } from './TaskItem'
 
@@ -14,6 +16,7 @@ interface TaskListProps {
  * collapsed by default (like TickTick).
  */
 export function TaskList({ smartListId, listId, searchQuery }: TaskListProps) {
+  const sortBy = useUIStore((state) => state.sortBy)
   const trimmedSearch = searchQuery?.trim() ?? ''
 
   const queryKey = trimmedSearch
@@ -22,7 +25,7 @@ export function TaskList({ smartListId, listId, searchQuery }: TaskListProps) {
     ? ['tasks', 'smart', smartListId]
     : ['tasks', 'list', listId]
 
-  const { data: tasks = [], isLoading } = useQuery({
+  const { data: tasks = [], isLoading } = useQuery<Task[]>({
     queryKey,
     queryFn: () => {
       if (trimmedSearch) return window.api.tasks.search(trimmedSearch)
@@ -37,32 +40,26 @@ export function TaskList({ smartListId, listId, searchQuery }: TaskListProps) {
   }
 
   if (tasks.length === 0) {
-    return <EmptyState />
+    return <EmptyState isSearch={trimmedSearch.length > 0} />
   }
 
-  const activeTasks = tasks.filter((t) => !t.completed)
-  const completedTasks = tasks.filter((t) => t.completed)
+  const { active, completed } = splitActiveAndCompleted(tasks)
+  const sortedActive = sortTasks(active, sortBy)
 
   return (
     <div className="py-2">
-      {activeTasks.map((task) => (
+      {sortedActive.map((task) => (
         <TaskItem key={task.id} task={task} />
       ))}
 
-      {completedTasks.length > 0 && (
-        <CompletedSection tasks={completedTasks} />
-      )}
+      {completed.length > 0 && <CompletedSection tasks={completed} />}
     </div>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Sub-components
-// ─────────────────────────────────────────────────────────────────────────────
-
 function TaskListSkeleton() {
   return (
-    <div className="py-2 space-y-1">
+    <div className="py-2 space-y-1.5">
       {[1, 2, 3, 4].map((i) => (
         <div
           key={i}
@@ -73,24 +70,22 @@ function TaskListSkeleton() {
   )
 }
 
-function EmptyState() {
+function EmptyState({ isSearch }: { isSearch: boolean }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
       <p className="text-[16px] text-[var(--color-text-secondary)]">
-        No tasks here
+        {isSearch ? 'No matching tasks found' : 'No tasks here'}
       </p>
       <p className="text-[13px] text-[var(--color-text-secondary)] mt-1">
-        Add a task below to get started
+        {isSearch
+          ? 'Try a different keyword'
+          : 'Add a task below or press Ctrl+N to get started'}
       </p>
     </div>
   )
 }
 
-interface CompletedSectionProps {
-  tasks: Task[]
-}
-
-function CompletedSection({ tasks }: CompletedSectionProps) {
+function CompletedSection({ tasks }: { tasks: Task[] }) {
   return (
     <div className="mt-4">
       <details>

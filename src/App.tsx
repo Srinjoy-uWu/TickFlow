@@ -35,6 +35,21 @@ export default function App() {
     }
   }, [])
 
+  // Close the right detail panel with Escape when not focused inside a form field
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const state = useUIStore.getState()
+      if (state.selectedTaskId !== null && !state.isQuickAddOpen) {
+        state.setSelectedTask(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
     <div className="flex flex-col h-full bg-[var(--color-bg-app)]">
       <TitleBar />
