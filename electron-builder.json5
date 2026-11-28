@@ -27,7 +27,8 @@
     ],
     "icon": "resources/icon.ico",
     "artifactName": "TickFlow-Windows-${version}-Setup.${ext}",
-    "requestedExecutionLevel": "asInvoker"
+    "requestedExecutionLevel": "asInvoker",
+    "signAndEditExecutable": false
   },
   "nsis": {
     "oneClick": false,
