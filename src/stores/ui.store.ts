@@ -2,44 +2,41 @@ import { create } from 'zustand'
 import type { SmartListId, Theme } from '@/types'
 
 /**
- * UI state store — tracks which view/task is active, theme, modal visibility.
- * This is intentionally separate from data stores (tasks, habits, etc.) so
- * UI changes don't trigger unnecessary data re-renders.
+ * UI state store — tracks active navigation, search, task detail selection, and theme.
  */
 interface UIState {
-  // ── Active navigation ──────────────────────────────────────────────────────
   activeSmartListId: SmartListId | null
   activeListId: number | null
-
-  // ── Task detail panel ──────────────────────────────────────────────────────
+  searchQuery: string
   selectedTaskId: number | null
-
-  // ── Quick-add overlay ──────────────────────────────────────────────────────
   isQuickAddOpen: boolean
-
-  // ── Theme ──────────────────────────────────────────────────────────────────
   theme: Theme
 
-  // ── Actions ───────────────────────────────────────────────────────────────
   setActiveSmartList: (id: SmartListId) => void
   setActiveList: (id: number) => void
+  setSearchQuery: (query: string) => void
   setSelectedTask: (id: number | null) => void
   setQuickAddOpen: (open: boolean) => void
   setTheme: (theme: Theme) => void
+  toggleTheme: () => void
 }
 
 export const useUIStore = create<UIState>((set) => ({
   activeSmartListId: 'today',
   activeListId: null,
+  searchQuery: '',
   selectedTaskId: null,
   isQuickAddOpen: false,
   theme: 'light',
 
   setActiveSmartList: (id) =>
-    set({ activeSmartListId: id, activeListId: null, selectedTaskId: null }),
+    set({ activeSmartListId: id, activeListId: null, searchQuery: '', selectedTaskId: null }),
 
   setActiveList: (id) =>
-    set({ activeListId: id, activeSmartListId: null, selectedTaskId: null }),
+    set({ activeListId: id, activeSmartListId: null, searchQuery: '', selectedTaskId: null }),
+
+  setSearchQuery: (query) =>
+    set({ searchQuery: query }),
 
   setSelectedTask: (id) =>
     set({ selectedTaskId: id }),
@@ -49,4 +46,7 @@ export const useUIStore = create<UIState>((set) => ({
 
   setTheme: (theme) =>
     set({ theme }),
+
+  toggleTheme: () =>
+    set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
 }))

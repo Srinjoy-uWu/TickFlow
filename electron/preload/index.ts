@@ -4,6 +4,11 @@ import type {
   CreateTaskInput,
   UpdateTaskInput,
   SmartListId,
+  TaskList,
+  Folder,
+  CreateListInput,
+  CreateFolderInput,
+  ViewType,
 } from '../../src/types'
 
 /**
@@ -23,6 +28,15 @@ contextBridge.exposeInMainWorld('api', {
 
   // ── Tasks ──────────────────────────────────────────────────────────────────
   tasks: {
+    getById: (taskId: number): Promise<Task | null> =>
+      ipcRenderer.invoke('tasks:getById', taskId),
+
+    search: (query: string): Promise<Task[]> =>
+      ipcRenderer.invoke('tasks:search', query),
+
+    getSmartCounts: (): Promise<Record<string, number>> =>
+      ipcRenderer.invoke('tasks:getSmartCounts'),
+
     getByList: (listId: number): Promise<Task[]> =>
       ipcRenderer.invoke('tasks:getByList', listId),
 
@@ -49,6 +63,38 @@ contextBridge.exposeInMainWorld('api', {
 
     updateKanbanColumn: (taskId: number, column: string): Promise<{ success: boolean }> =>
       ipcRenderer.invoke('tasks:updateKanbanColumn', taskId, column),
+  },
+
+  // ── Lists & Folders ────────────────────────────────────────────────────────
+  lists: {
+    getAll: (): Promise<TaskList[]> =>
+      ipcRenderer.invoke('lists:getAll'),
+
+    create: (input: CreateListInput): Promise<TaskList> =>
+      ipcRenderer.invoke('lists:create', input),
+
+    update: (input: {
+      id: number
+      name?: string
+      color?: string
+      folderId?: number | null
+      viewType?: ViewType
+    }): Promise<TaskList> =>
+      ipcRenderer.invoke('lists:update', input),
+
+    delete: (listId: number): Promise<{ success: boolean }> =>
+      ipcRenderer.invoke('lists:delete', listId),
+  },
+
+  folders: {
+    getAll: (): Promise<Folder[]> =>
+      ipcRenderer.invoke('folders:getAll'),
+
+    create: (input: CreateFolderInput): Promise<Folder> =>
+      ipcRenderer.invoke('folders:create', input),
+
+    delete: (folderId: number): Promise<{ success: boolean }> =>
+      ipcRenderer.invoke('folders:delete', folderId),
   },
 
   // ── Events from main → renderer ────────────────────────────────────────────

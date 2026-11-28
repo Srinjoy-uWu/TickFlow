@@ -21,6 +21,10 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Priority shorthand: !high, !medium, !low, !1, !2, !3
   - Tag parsing: #tagname
   - List routing: ^ListName
+- Lists & Folders CRUD in SQLite and Sidebar (with colour picker and live task counts)
+- Full Right Panel Task Detail inspector (title, due date/time, repeat, priority, list, tags, subtasks, description, delete)
+- Global search (`Ctrl+K`) and Quick-Add modal (`Ctrl+Shift+N`)
+- Light / Dark theme toggle in Sidebar
 - Task completion with animated checkbox
 - Due date badges (colour-coded: overdue / today / future)
 - Priority flag display (red / amber / indigo)

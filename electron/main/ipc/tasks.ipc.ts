@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { eq, and, isNull, lte, gte, desc } from 'drizzle-orm'
+import { eq, and, isNull, lte, gte, desc, like, or } from 'drizzle-orm'
 import { db } from '../db'
 import { tasks } from '../db/schema'
 import type {
@@ -46,6 +46,74 @@ function now(): string {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function registerTaskIpcHandlers() {
+  /**
+   * Fetch a single task by ID (used by the right-hand detail inspector).
+   */
+  ipcMain.handle('tasks:getById', (_event, taskId: number) => {
+    const row = db.select().from(tasks).where(eq(tasks.id, taskId)).get()
+    return row ? rowToTask(row) : null
+  })
+
+  /**
+   * Search incomplete and completed top-level tasks by title or description.
+   */
+  ipcMain.handle('tasks:search', (_event, query: string) => {
+    const trimmed = query.trim()
+    if (!trimmed) return []
+
+    const pattern = `%${trimmed}%`
+    const rows = db
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          isNull(tasks.parentTaskId),
+          or(like(tasks.title, pattern), like(tasks.description, pattern))
+        )
+      )
+      .orderBy(desc(tasks.updatedAt))
+      .all()
+
+    return rows.map(rowToTask)
+  })
+
+  /**
+   * Compute badge counts for built-in Smart Lists in a single query.
+   */
+  ipcMain.handle('tasks:getSmartCounts', () => {
+    const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
+
+    const tomorrow = new Date(today)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const tomorrowStr = tomorrow.toISOString().split('T')[0]
+
+    const in7Days = new Date(today)
+    in7Days.setDate(in7Days.getDate() + 7)
+    const in7DaysStr = in7Days.toISOString().split('T')[0]
+
+    const active = db
+      .select({
+        listId: tasks.listId,
+        dueDate: tasks.dueDate,
+        priority: tasks.priority,
+      })
+      .from(tasks)
+      .where(and(eq(tasks.completed, false), isNull(tasks.parentTaskId)))
+      .all()
+
+    return {
+      inbox: active.filter((t) => t.listId === null).length,
+      today: active.filter((t) => t.dueDate === todayStr).length,
+      tomorrow: active.filter((t) => t.dueDate === tomorrowStr).length,
+      next7days: active.filter(
+        (t) => t.dueDate !== null && t.dueDate >= todayStr && t.dueDate <= in7DaysStr
+      ).length,
+      all: active.length,
+      'high-priority': active.filter((t) => t.priority === 'high').length,
+    }
+  })
+
   /**
    * Fetch tasks for a regular list by its numeric ID.
    */

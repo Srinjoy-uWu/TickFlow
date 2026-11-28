@@ -1,21 +1,19 @@
 import { useEffect } from 'react'
+import { Toaster } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
 import { TitleBar } from '@components/layout/TitleBar'
 import { Sidebar } from '@components/layout/Sidebar'
 import { MainPanel } from '@components/layout/MainPanel'
 import { RightPanel } from '@components/layout/RightPanel'
+import { QuickAddModal } from '@components/tasks/QuickAddModal'
 
 /**
  * Root application component.
- *
- * Layout: custom title bar + three-column body (sidebar | main | detail panel).
- * The right detail panel is conditionally rendered based on whether a task is selected.
  */
 export default function App() {
   const theme = useUIStore((state) => state.theme)
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
 
-  // Apply the theme class to the HTML element so CSS tokens update everywhere
   useEffect(() => {
     const root = document.documentElement
     if (theme === 'dark') {
@@ -25,7 +23,6 @@ export default function App() {
     }
   }, [theme])
 
-  // Listen for the global shortcut event from the main process
   useEffect(() => {
     const handleOpenQuickAdd = () => {
       useUIStore.getState().setQuickAddOpen(true)
@@ -47,6 +44,9 @@ export default function App() {
         <MainPanel />
         {selectedTaskId !== null && <RightPanel taskId={selectedTaskId} />}
       </div>
+
+      <QuickAddModal />
+      <Toaster position="bottom-right" richColors />
     </div>
   )
 }

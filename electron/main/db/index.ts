@@ -131,5 +131,22 @@ function runMigrations(sqlite: Database.Database) {
 const sqlite = openDatabase()
 runMigrations(sqlite)
 
+/**
+ * Seeds starter lists on first launch so the sidebar is immediately usable.
+ */
+function seedDefaults(sqliteDb: Database.Database) {
+  const row = sqliteDb.prepare('SELECT COUNT(*) as count FROM lists').get() as { count: number }
+  if (row.count > 0) return
+
+  const timestamp = new Date().toISOString()
+  const insertList = sqliteDb.prepare(
+    'INSERT INTO lists (name, color, icon, sort_order, is_smart_list, created_at) VALUES (?, ?, ?, ?, 0, ?)'
+  )
+  insertList.run('Personal', '#4772FA', 'list', 0, timestamp)
+  insertList.run('Work', '#34C759', 'list', 1, timestamp)
+}
+
+seedDefaults(sqlite)
+
 export const db = drizzle(sqlite, { schema })
 export { sqlite }

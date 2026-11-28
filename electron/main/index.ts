@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, Tray, Menu, globalShortcut } from '
 import { existsSync } from 'fs'
 import { join } from 'path'
 import { registerTaskIpcHandlers } from './ipc/tasks.ipc'
+import { registerListIpcHandlers } from './ipc/lists.ipc'
 
 // Keep a global reference so the window is not garbage collected
 let mainWindow: BrowserWindow | null = null
@@ -124,6 +125,7 @@ app.whenReady().then(() => {
   registerGlobalShortcuts()
   registerWindowControlHandlers()
   registerTaskIpcHandlers()
+  registerListIpcHandlers()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

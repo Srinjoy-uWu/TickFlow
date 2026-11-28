@@ -1,6 +1,7 @@
 import { useState, useRef, KeyboardEvent } from 'react'
 import { Plus } from 'lucide-react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { format, addDays } from 'date-fns'
 import { parseTaskInput } from '@lib/taskParser'
 import { useUIStore } from '@stores/ui.store'
 import type { ParsedTaskInput } from '@/types'
@@ -10,51 +11,75 @@ import type { ParsedTaskInput } from '@/types'
  *
  * Behaviour:
  * - Type a task title (with optional NLP hints) and press Enter to save.
- * - Press Shift+Enter to open the full task editor in the right panel.
- * - Parsed tokens (date, priority, tags) appear as preview chips while typing.
+ * - Press Shift+Enter to save and open the task in the right detail panel.
+ * - Parsed tokens (date, priority, list, tags) appear as preview chips while typing.
  */
 export function QuickAddBar() {
   const [inputValue, setInputValue] = useState('')
   const [parsed, setParsed] = useState<ParsedTaskInput | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
-  const { activeListId, activeSmartListId } = useUIStore()
+  const { activeListId, activeSmartListId, searchQuery, setSelectedTask } = useUIStore()
+
+  const { data: lists = [] } = useQuery({
+    queryKey: ['lists'],
+    queryFn: () => window.api.lists.getAll(),
+  })
 
   const createTask = useMutation({
-    mutationFn: (parsedInput: ParsedTaskInput) =>
-      window.api.tasks.create({
+    mutationFn: async (vars: { parsedInput: ParsedTaskInput; openDetail: boolean }) => {
+      const { parsedInput } = vars
+
+      // Route ^ListName if specified, otherwise use the active list
+      const matchedList = parsedInput.listName
+        ? lists.find((l) => l.name.toLowerCase() === parsedInput.listName?.toLowerCase())
+        : undefined
+
+      // Default dueDate when adding inside Today or Tomorrow smart lists
+      let defaultDueDate: string | undefined
+      if (!parsedInput.dueDate) {
+        if (activeSmartListId === 'today') {
+          defaultDueDate = format(new Date(), 'yyyy-MM-dd')
+        } else if (activeSmartListId === 'tomorrow') {
+          defaultDueDate = format(addDays(new Date(), 1), 'yyyy-MM-dd')
+        }
+      }
+
+      const task = await window.api.tasks.create({
         title: parsedInput.title,
-        listId: activeListId ?? undefined,
+        listId: matchedList?.id ?? activeListId ?? undefined,
         priority: parsedInput.priority,
-        dueDate: parsedInput.dueDate ?? undefined,
+        dueDate: parsedInput.dueDate ?? defaultDueDate,
         dueTime: parsedInput.dueTime ?? undefined,
         tags: parsedInput.tags,
-      }),
-    onSuccess: () => {
+      })
+
+      return { task, openDetail: vars.openDetail }
+    },
+    onSuccess: ({ task, openDetail }) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      queryClient.invalidateQueries({ queryKey: ['lists'] })
       setInputValue('')
       setParsed(null)
+      if (openDetail) {
+        setSelectedTask(task.id)
+      }
     },
   })
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
     setInputValue(value)
-
-    if (value.trim()) {
-      setParsed(parseTaskInput(value))
-    } else {
-      setParsed(null)
-    }
+    setParsed(value.trim() ? parseTaskInput(value) : null)
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter') {
       e.preventDefault()
       if (!inputValue.trim()) return
 
       const parsedInput = parsed ?? parseTaskInput(inputValue)
-      createTask.mutate(parsedInput)
+      createTask.mutate({ parsedInput, openDetail: e.shiftKey })
     }
 
     if (e.key === 'Escape') {
@@ -64,17 +89,14 @@ export function QuickAddBar() {
     }
   }
 
-  // Don't show the quick-add bar in the completed smart list
-  if (activeSmartListId === 'completed') return null
+  if (activeSmartListId === 'completed' || searchQuery.trim().length > 0) {
+    return null
+  }
 
   return (
     <div className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-bg-surface)]">
-      {/* Parsed token preview chips */}
-      {parsed && (inputValue.length > 0) && (
-        <ParsedPreview parsed={parsed} />
-      )}
+      {parsed && inputValue.length > 0 && <ParsedPreview parsed={parsed} />}
 
-      {/* Input row */}
       <div className="flex items-center gap-3 px-5 py-3">
         <Plus size={18} className="text-[var(--color-text-secondary)] shrink-0" />
         <input
@@ -95,19 +117,11 @@ export function QuickAddBar() {
   )
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// NLP parsed token preview
-// ─────────────────────────────────────────────────────────────────────────────
-
 const PRIORITY_LABELS = { none: null, low: '🔵 Low', medium: '🟡 Medium', high: '🔴 High' }
 
-interface ParsedPreviewProps {
-  parsed: ParsedTaskInput
-}
-
-function ParsedPreview({ parsed }: ParsedPreviewProps) {
+function ParsedPreview({ parsed }: { parsed: ParsedTaskInput }) {
   const hasAnything =
-    parsed.dueDate || parsed.priority !== 'none' || parsed.tags.length > 0
+    parsed.dueDate || parsed.priority !== 'none' || parsed.tags.length > 0 || parsed.listName
 
   if (!hasAnything) return null
 
@@ -122,6 +136,7 @@ function ParsedPreview({ parsed }: ParsedPreviewProps) {
       {parsed.priority !== 'none' && PRIORITY_LABELS[parsed.priority] && (
         <PreviewChip>{PRIORITY_LABELS[parsed.priority]}</PreviewChip>
       )}
+      {parsed.listName && <PreviewChip>📋 {parsed.listName}</PreviewChip>}
       {parsed.tags.map((tag) => (
         <PreviewChip key={tag}>#{tag}</PreviewChip>
       ))}

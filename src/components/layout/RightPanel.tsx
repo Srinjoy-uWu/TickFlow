@@ -1,13 +1,13 @@
 import { X } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
+import { TaskDetail } from '@components/tasks/TaskDetail'
 
 interface RightPanelProps {
   taskId: number
 }
 
 /**
- * Right detail panel — shows full task details when a task is selected.
- * Placeholder content until the full TaskDetail component is built.
+ * Right detail panel — hosts the full TaskDetail editor when a task is selected.
  */
 export function RightPanel({ taskId }: RightPanelProps) {
   const setSelectedTask = useUIStore((state) => state.setSelectedTask)
@@ -15,14 +15,13 @@ export function RightPanel({ taskId }: RightPanelProps) {
   return (
     <aside
       className="
-        flex flex-col shrink-0 overflow-y-auto
+        flex flex-col shrink-0 overflow-hidden
         bg-[var(--color-bg-surface)]
         border-l border-[var(--color-border)]
       "
       style={{ width: 'var(--detail-panel-width)' }}
     >
-      {/* Panel header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)]">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)] shrink-0">
         <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
           Task Detail
         </span>
@@ -35,10 +34,7 @@ export function RightPanel({ taskId }: RightPanelProps) {
         </button>
       </div>
 
-      {/* Placeholder — TaskDetail component will go here in Phase 1 */}
-      <div className="p-4 text-[var(--color-text-secondary)] text-[13px]">
-        Task #{taskId} details coming soon.
-      </div>
+      <TaskDetail taskId={taskId} />
     </aside>
   )
 }

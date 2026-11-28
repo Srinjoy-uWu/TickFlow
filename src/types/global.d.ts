@@ -3,6 +3,11 @@ import type {
   CreateTaskInput,
   UpdateTaskInput,
   SmartListId,
+  TaskList,
+  Folder,
+  CreateListInput,
+  CreateFolderInput,
+  ViewType,
 } from './types'
 
 /**
@@ -20,6 +25,9 @@ declare global {
       }
 
       tasks: {
+        getById: (taskId: number) => Promise<Task | null>
+        search: (query: string) => Promise<Task[]>
+        getSmartCounts: () => Promise<Record<string, number>>
         getByList: (listId: number) => Promise<Task[]>
         getBySmartList: (smartListId: SmartListId) => Promise<Task[]>
         getSubtasks: (parentTaskId: number) => Promise<Task[]>
@@ -29,6 +37,25 @@ declare global {
         delete: (taskId: number) => Promise<{ success: boolean }>
         move: (taskId: number, targetListId: number | null) => Promise<{ success: boolean }>
         updateKanbanColumn: (taskId: number, column: string) => Promise<{ success: boolean }>
+      }
+
+      lists: {
+        getAll: () => Promise<TaskList[]>
+        create: (input: CreateListInput) => Promise<TaskList>
+        update: (input: {
+          id: number
+          name?: string
+          color?: string
+          folderId?: number | null
+          viewType?: ViewType
+        }) => Promise<TaskList>
+        delete: (listId: number) => Promise<{ success: boolean }>
+      }
+
+      folders: {
+        getAll: () => Promise<Folder[]>
+        create: (input: CreateFolderInput) => Promise<Folder>
+        delete: (folderId: number) => Promise<{ success: boolean }>
       }
 
       on: (channel: string, callback: (...args: unknown[]) => void) => void

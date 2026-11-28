@@ -5,6 +5,7 @@ import { TaskItem } from './TaskItem'
 interface TaskListProps {
   smartListId?: SmartListId
   listId?: number
+  searchQuery?: string
 }
 
 /**
@@ -12,14 +13,19 @@ interface TaskListProps {
  * Separates active tasks from completed tasks, with the completed section
  * collapsed by default (like TickTick).
  */
-export function TaskList({ smartListId, listId }: TaskListProps) {
-  const queryKey = smartListId
+export function TaskList({ smartListId, listId, searchQuery }: TaskListProps) {
+  const trimmedSearch = searchQuery?.trim() ?? ''
+
+  const queryKey = trimmedSearch
+    ? ['tasks', 'search', trimmedSearch]
+    : smartListId
     ? ['tasks', 'smart', smartListId]
     : ['tasks', 'list', listId]
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey,
     queryFn: () => {
+      if (trimmedSearch) return window.api.tasks.search(trimmedSearch)
       if (smartListId) return window.api.tasks.getBySmartList(smartListId)
       if (listId !== undefined) return window.api.tasks.getByList(listId)
       return Promise.resolve([])

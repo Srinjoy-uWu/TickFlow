@@ -3,29 +3,35 @@ import {
   Star,
   Calendar,
   CalendarDays,
-  Tag,
+  ListTodo,
+  Flag,
+  CheckCircle2,
   Flame,
   Timer,
   BarChart2,
   Bot,
   Settings,
   Plus,
+  FolderPlus,
+  Folder as FolderIcon,
   ChevronDown,
   ChevronRight,
+  Search,
+  Sun,
+  Moon,
+  Trash2,
+  X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
-import type { SmartListId } from '@/types'
+import type { SmartListId, TaskList, Folder } from '@/types'
+
+const LIST_COLORS = ['#4772FA', '#34C759', '#FF9500', '#FF3B30', '#7066EE', '#00C7BE']
 
 /**
  * Left sidebar — the primary navigation panel.
- *
- * Sections:
- *  1. Smart Lists  (Inbox, Today, Tomorrow, Next 7 Days)
- *  2. My Lists     (user-created folders + lists)
- *  3. Tags
- *  4. Tool links   (Calendar, Habits, Pomodoro, Stats, AI Planner)
- *  5. Settings
  */
 export function Sidebar() {
   return (
@@ -37,12 +43,57 @@ export function Sidebar() {
       "
       style={{ width: 'var(--sidebar-width)' }}
     >
+      <SearchBar />
       <SmartListsSection />
       <MyListsSection />
-      <TagsSection />
       <ToolLinksSection />
-      <SettingsLink />
+      <SidebarFooter />
     </aside>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Search Bar (Ctrl+K)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function SearchBar() {
+  const { searchQuery, setSearchQuery } = useUIStore()
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        inputRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  return (
+    <div className="px-3 pt-3 pb-1">
+      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--color-bg-surface)] border border-[var(--color-border)]">
+        <Search size={13} className="text-[var(--color-text-secondary)] shrink-0" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search... (Ctrl+K)"
+          className="flex-1 min-w-0 bg-transparent text-[12px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] outline-none"
+        />
+        {searchQuery && (
+          <button
+            aria-label="Clear search"
+            onClick={() => setSearchQuery('')}
+            className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+          >
+            <X size={12} />
+          </button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -51,24 +102,34 @@ export function Sidebar() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function SmartListsSection() {
-  const { activeSmartListId, setActiveSmartList } = useUIStore()
+  const { activeSmartListId, searchQuery, setActiveSmartList } = useUIStore()
+  const isSearching = searchQuery.trim().length > 0
+
+  const { data: counts = {} } = useQuery({
+    queryKey: ['tasks', 'smart-counts'],
+    queryFn: () => window.api.tasks.getSmartCounts(),
+  })
 
   const smartLists: { id: SmartListId; label: string; icon: React.ReactNode }[] = [
-    { id: 'inbox',      label: 'Inbox',       icon: <Inbox size={16} /> },
-    { id: 'today',      label: 'Today',       icon: <Star size={16} /> },
-    { id: 'tomorrow',   label: 'Tomorrow',    icon: <Calendar size={16} /> },
-    { id: 'next7days',  label: 'Next 7 Days', icon: <CalendarDays size={16} /> },
+    { id: 'inbox',         label: 'Inbox',         icon: <Inbox size={16} /> },
+    { id: 'today',         label: 'Today',         icon: <Star size={16} /> },
+    { id: 'tomorrow',      label: 'Tomorrow',      icon: <Calendar size={16} /> },
+    { id: 'next7days',     label: 'Next 7 Days',   icon: <CalendarDays size={16} /> },
+    { id: 'all',           label: 'All Tasks',     icon: <ListTodo size={16} /> },
+    { id: 'high-priority', label: 'High Priority', icon: <Flag size={16} /> },
+    { id: 'completed',     label: 'Completed',     icon: <CheckCircle2 size={16} /> },
   ]
 
   return (
-    <section className="pt-3 pb-1">
+    <section className="pt-2 pb-1">
       <SectionLabel>Smart Lists</SectionLabel>
       {smartLists.map((item) => (
         <SidebarItem
           key={item.id}
           icon={item.icon}
           label={item.label}
-          isActive={activeSmartListId === item.id}
+          badge={counts[item.id]}
+          isActive={!isSearching && activeSmartListId === item.id}
           onClick={() => setActiveSmartList(item.id)}
         />
       ))}
@@ -77,11 +138,72 @@ function SmartListsSection() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// My Lists — will be populated from the DB in a later phase
+// My Lists & Folders
 // ─────────────────────────────────────────────────────────────────────────────
 
 function MyListsSection() {
   const [isExpanded, setIsExpanded] = useState(true)
+  const [isAddingList, setIsAddingList] = useState(false)
+  const [isAddingFolder, setIsAddingFolder] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newColor, setNewColor] = useState(LIST_COLORS[0])
+  const [collapsedFolders, setCollapsedFolders] = useState<Set<number>>(new Set())
+
+  const queryClient = useQueryClient()
+  const { activeListId, searchQuery, setActiveList, setActiveSmartList } = useUIStore()
+  const isSearching = searchQuery.trim().length > 0
+
+  const { data: lists = [] } = useQuery({
+    queryKey: ['lists'],
+    queryFn: () => window.api.lists.getAll(),
+  })
+
+  const { data: folders = [] } = useQuery({
+    queryKey: ['folders'],
+    queryFn: () => window.api.folders.getAll(),
+  })
+
+  const createList = useMutation({
+    mutationFn: () => window.api.lists.create({ name: newName, color: newColor }),
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: ['lists'] })
+      setNewName('')
+      setIsAddingList(false)
+      setActiveList(created.id)
+    },
+  })
+
+  const createFolder = useMutation({
+    mutationFn: () => window.api.folders.create({ name: newName }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['folders'] })
+      setNewName('')
+      setIsAddingFolder(false)
+    },
+  })
+
+  const deleteList = useMutation({
+    mutationFn: (listId: number) => window.api.lists.delete(listId),
+    onSuccess: (_res, deletedId) => {
+      if (activeListId === deletedId) {
+        setActiveSmartList('today')
+      }
+      queryClient.invalidateQueries({ queryKey: ['lists'] })
+      queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      toast.success('List deleted (tasks moved to Inbox)')
+    },
+  })
+
+  const toggleFolder = (folderId: number) => {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev)
+      if (next.has(folderId)) next.delete(folderId)
+      else next.add(folderId)
+      return next
+    })
+  }
+
+  const ungroupedLists = lists.filter((l) => l.folderId === null)
 
   return (
     <section className="py-1">
@@ -93,61 +215,211 @@ function MyListsSection() {
           {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           My Lists
         </button>
-        <button
-          aria-label="New list"
-          className="text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors"
-        >
-          <Plus size={14} />
-        </button>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            aria-label="New folder"
+            title="New folder"
+            onClick={() => {
+              setIsAddingFolder((v) => !v)
+              setIsAddingList(false)
+              setNewName('')
+            }}
+            className="text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors"
+          >
+            <FolderPlus size={13} />
+          </button>
+          <button
+            aria-label="New list"
+            title="New list"
+            onClick={() => {
+              setIsAddingList((v) => !v)
+              setIsAddingFolder(false)
+              setNewName('')
+            }}
+            className="text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors"
+          >
+            <Plus size={14} />
+          </button>
+        </div>
       </div>
+
+      {isAddingList && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (newName.trim()) createList.mutate()
+          }}
+          className="mx-3 my-1.5 p-2 rounded-lg bg-[var(--color-bg-surface)] border border-[var(--color-border)] space-y-2"
+        >
+          <input
+            autoFocus
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setIsAddingList(false)}
+            placeholder="List name..."
+            className="w-full bg-transparent text-[13px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] outline-none"
+          />
+          <div className="flex items-center gap-1.5">
+            {LIST_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Color ${c}`}
+                onClick={() => setNewColor(c)}
+                className={`w-4 h-4 rounded-full transition-transform ${
+                  newColor === c ? 'scale-125 ring-2 ring-offset-1 ring-[var(--color-primary)]' : ''
+                }`}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+          </div>
+        </form>
+      )}
+
+      {isAddingFolder && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (newName.trim()) createFolder.mutate()
+          }}
+          className="mx-3 my-1.5 p-2 rounded-lg bg-[var(--color-bg-surface)] border border-[var(--color-border)]"
+        >
+          <input
+            autoFocus
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setIsAddingFolder(false)}
+            placeholder="Folder name..."
+            className="w-full bg-transparent text-[13px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] outline-none"
+          />
+        </form>
+      )}
 
       {isExpanded && (
         <div className="mt-0.5">
-          {/* Placeholder — real list will be fetched from DB */}
-          <SidebarItem
-            icon={<ListDot color="#4772FA" />}
-            label="Personal"
-            isActive={false}
-            onClick={() => {}}
-          />
-          <SidebarItem
-            icon={<ListDot color="#34C759" />}
-            label="Work"
-            isActive={false}
-            onClick={() => {}}
-          />
+          {folders.map((folder) => (
+            <FolderGroup
+              key={folder.id}
+              folder={folder}
+              lists={lists.filter((l) => l.folderId === folder.id)}
+              isCollapsed={collapsedFolders.has(folder.id)}
+              onToggle={() => toggleFolder(folder.id)}
+              activeListId={isSearching ? null : activeListId}
+              onSelectList={setActiveList}
+              onDeleteList={(id) => deleteList.mutate(id)}
+            />
+          ))}
+
+          {ungroupedLists.map((list) => (
+            <ListRow
+              key={list.id}
+              list={list}
+              isActive={!isSearching && activeListId === list.id}
+              onSelect={() => setActiveList(list.id)}
+              onDelete={() => deleteList.mutate(list.id)}
+            />
+          ))}
         </div>
       )}
     </section>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Tags
-// ─────────────────────────────────────────────────────────────────────────────
+interface FolderGroupProps {
+  folder: Folder
+  lists: TaskList[]
+  isCollapsed: boolean
+  onToggle: () => void
+  activeListId: number | null
+  onSelectList: (id: number) => void
+  onDeleteList: (id: number) => void
+}
 
-function TagsSection() {
+function FolderGroup({
+  folder,
+  lists,
+  isCollapsed,
+  onToggle,
+  activeListId,
+  onSelectList,
+  onDeleteList,
+}: FolderGroupProps) {
   return (
-    <section className="py-1">
-      <SectionLabel icon={<Tag size={10} />}>Tags</SectionLabel>
-      <p className="px-4 text-[12px] text-[var(--color-text-secondary)] italic">
-        No tags yet
-      </p>
-    </section>
+    <div>
+      <button
+        onClick={onToggle}
+        className="flex items-center gap-2 w-full px-3.5 py-1.5 text-[13px] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-hover)]"
+      >
+        {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+        <FolderIcon size={14} />
+        <span className="truncate font-medium">{folder.name}</span>
+      </button>
+
+      {!isCollapsed &&
+        lists.map((list) => (
+          <div key={list.id} className="pl-3">
+            <ListRow
+              list={list}
+              isActive={activeListId === list.id}
+              onSelect={() => onSelectList(list.id)}
+              onDelete={() => onDeleteList(list.id)}
+            />
+          </div>
+        ))}
+    </div>
+  )
+}
+
+interface ListRowProps {
+  list: TaskList
+  isActive: boolean
+  onSelect: () => void
+  onDelete: () => void
+}
+
+function ListRow({ list, isActive, onSelect, onDelete }: ListRowProps) {
+  return (
+    <div className="group relative flex items-center">
+      <SidebarItem
+        icon={<ListDot color={list.color} />}
+        label={list.name}
+        badge={list.taskCount}
+        isActive={isActive}
+        onClick={onSelect}
+      />
+      <button
+        aria-label={`Delete ${list.name}`}
+        onClick={(e) => {
+          e.stopPropagation()
+          onDelete()
+        }}
+        className="
+          opacity-0 group-hover:opacity-100
+          absolute right-2 p-1 rounded
+          text-[var(--color-text-secondary)] hover:text-[var(--color-overdue)]
+          bg-[var(--color-bg-sidebar)] transition-opacity
+        "
+      >
+        <Trash2 size={12} />
+      </button>
+    </div>
   )
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tool links — Calendar, Habits, Pomodoro, Stats, AI Planner
+// Tool links — upcoming phases
 // ─────────────────────────────────────────────────────────────────────────────
 
 function ToolLinksSection() {
   const tools = [
-    { label: 'Calendar',   icon: <Calendar size={16} /> },
-    { label: 'Habits',     icon: <Flame size={16} /> },
-    { label: 'Pomodoro',   icon: <Timer size={16} /> },
-    { label: 'Statistics', icon: <BarChart2 size={16} /> },
-    { label: 'AI Planner', icon: <Bot size={16} /> },
+    { label: 'Calendar',   icon: <Calendar size={16} />,  phase: 'Phase 2' },
+    { label: 'Habits',     icon: <Flame size={16} />,     phase: 'Phase 3' },
+    { label: 'Pomodoro',   icon: <Timer size={16} />,     phase: 'Phase 3' },
+    { label: 'Statistics', icon: <BarChart2 size={16} />, phase: 'Phase 3' },
+    { label: 'AI Planner', icon: <Bot size={16} />,       phase: 'Phase 4' },
   ]
 
   return (
@@ -158,22 +430,32 @@ function ToolLinksSection() {
           icon={tool.icon}
           label={tool.label}
           isActive={false}
-          onClick={() => {}}
+          onClick={() => toast.info(`${tool.label} is coming in ${tool.phase}`)}
         />
       ))}
     </section>
   )
 }
 
-function SettingsLink() {
+function SidebarFooter() {
+  const { theme, toggleTheme } = useUIStore()
+
   return (
-    <div className="border-t border-[var(--color-border)]">
+    <div className="flex items-center justify-between border-t border-[var(--color-border)] pr-2">
       <SidebarItem
         icon={<Settings size={16} />}
         label="Settings"
         isActive={false}
-        onClick={() => {}}
+        onClick={() => toast.info('Settings panel is coming in Phase 5')}
       />
+      <button
+        aria-label="Toggle theme"
+        title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+        onClick={toggleTheme}
+        className="p-1.5 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-hover)] transition-colors"
+      >
+        {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+      </button>
     </div>
   )
 }
@@ -196,7 +478,7 @@ function SidebarItem({ icon, label, isActive, onClick, badge }: SidebarItemProps
       onClick={onClick}
       className={`
         flex items-center gap-2.5 w-full px-4
-        min-h-[36px] text-[14px] rounded-none
+        min-h-[34px] text-[13.5px] rounded-none
         transition-colors duration-150
         ${
           isActive
@@ -218,25 +500,15 @@ function SidebarItem({ icon, label, isActive, onClick, badge }: SidebarItemProps
   )
 }
 
-interface SectionLabelProps {
-  children: React.ReactNode
-  icon?: React.ReactNode
-}
-
-function SectionLabel({ children, icon }: SectionLabelProps) {
+function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-center gap-1.5 px-4 py-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--color-text-secondary)]">
-      {icon}
+    <p className="px-4 py-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--color-text-secondary)]">
       {children}
     </p>
   )
 }
 
-interface ListDotProps {
-  color: string
-}
-
-function ListDot({ color }: ListDotProps) {
+function ListDot({ color }: { color: string }) {
   return (
     <span
       className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
