@@ -1,0 +1,328 @@
+import { ipcMain } from 'electron'
+import { eq, and, isNull, lte, gte, desc } from 'drizzle-orm'
+import { db } from '../db'
+import { tasks } from '../db/schema'
+import type {
+  Task,
+  CreateTaskInput,
+  UpdateTaskInput,
+  SmartListId,
+} from '../../../src/types'
+
+/**
+ * Converts a raw database row into a Task object the renderer can consume.
+ * Parses the JSON tags string back into a string array.
+ */
+function rowToTask(row: typeof tasks.$inferSelect): Task {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    listId: row.listId,
+    parentTaskId: row.parentTaskId,
+    priority: row.priority,
+    dueDate: row.dueDate,
+    startDate: row.startDate,
+    dueTime: row.dueTime,
+    durationMinutes: row.durationMinutes,
+    completed: row.completed,
+    completedAt: row.completedAt,
+    recurrenceRule: row.recurrenceRule,
+    tags: JSON.parse(row.tagsJson) as string[],
+    sortOrder: row.sortOrder,
+    kanbanColumn: row.kanbanColumn,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }
+}
+
+/** Returns the current UTC datetime as an ISO 8601 string. */
+function now(): string {
+  return new Date().toISOString()
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Register IPC handlers
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function registerTaskIpcHandlers() {
+  /**
+   * Fetch tasks for a regular list by its numeric ID.
+   */
+  ipcMain.handle('tasks:getByList', (_event, listId: number) => {
+    const rows = db
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.listId, listId), isNull(tasks.parentTaskId)))
+      .all()
+
+    return rows.map(rowToTask)
+  })
+
+  /**
+   * Fetch tasks for a built-in smart list (Today, Tomorrow, Next 7 Days, etc.).
+   * Smart lists are computed on the fly — no DB row needed.
+   */
+  ipcMain.handle('tasks:getBySmartList', (_event, smartListId: SmartListId) => {
+    const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
+
+    const tomorrow = new Date(today)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const tomorrowStr = tomorrow.toISOString().split('T')[0]
+
+    const in7Days = new Date(today)
+    in7Days.setDate(in7Days.getDate() + 7)
+    const in7DaysStr = in7Days.toISOString().split('T')[0]
+
+    switch (smartListId) {
+      case 'inbox': {
+        const rows = db
+          .select()
+          .from(tasks)
+          .where(and(isNull(tasks.listId), eq(tasks.completed, false)))
+          .all()
+        return rows.map(rowToTask)
+      }
+
+      case 'today': {
+        const rows = db
+          .select()
+          .from(tasks)
+          .where(and(eq(tasks.dueDate, todayStr), eq(tasks.completed, false)))
+          .all()
+        return rows.map(rowToTask)
+      }
+
+      case 'tomorrow': {
+        const rows = db
+          .select()
+          .from(tasks)
+          .where(and(eq(tasks.dueDate, tomorrowStr), eq(tasks.completed, false)))
+          .all()
+        return rows.map(rowToTask)
+      }
+
+      case 'next7days': {
+        const rows = db
+          .select()
+          .from(tasks)
+          .where(
+            and(
+              gte(tasks.dueDate, todayStr),
+              lte(tasks.dueDate, in7DaysStr),
+              eq(tasks.completed, false)
+            )
+          )
+          .all()
+        return rows.map(rowToTask)
+      }
+
+      case 'high-priority': {
+        const rows = db
+          .select()
+          .from(tasks)
+          .where(and(eq(tasks.priority, 'high'), eq(tasks.completed, false)))
+          .all()
+        return rows.map(rowToTask)
+      }
+
+      case 'completed': {
+        const rows = db
+          .select()
+          .from(tasks)
+          .where(eq(tasks.completed, true))
+          .orderBy(desc(tasks.completedAt))
+          .all()
+        return rows.map(rowToTask)
+      }
+
+      case 'all': {
+        const rows = db
+          .select()
+          .from(tasks)
+          .where(eq(tasks.completed, false))
+          .all()
+        return rows.map(rowToTask)
+      }
+
+      default:
+        return []
+    }
+  })
+
+  /**
+   * Fetch direct subtasks of a given parent task.
+   */
+  ipcMain.handle('tasks:getSubtasks', (_event, parentTaskId: number) => {
+    const rows = db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.parentTaskId, parentTaskId))
+      .all()
+
+    return rows.map(rowToTask)
+  })
+
+  /**
+   * Create a new task.
+   */
+  ipcMain.handle('tasks:create', (_event, input: CreateTaskInput) => {
+    const timestamp = now()
+
+    const result = db
+      .insert(tasks)
+      .values({
+        title: input.title,
+        description: input.description ?? null,
+        listId: input.listId ?? null,
+        parentTaskId: input.parentTaskId ?? null,
+        priority: input.priority ?? 'none',
+        dueDate: input.dueDate ?? null,
+        startDate: input.startDate ?? null,
+        dueTime: input.dueTime ?? null,
+        durationMinutes: input.durationMinutes ?? null,
+        recurrenceRule: input.recurrenceRule ?? null,
+        tagsJson: JSON.stringify(input.tags ?? []),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      .returning()
+      .get()
+
+    return rowToTask(result)
+  })
+
+  /**
+   * Update specific fields of an existing task.
+   */
+  ipcMain.handle('tasks:update', (_event, input: UpdateTaskInput) => {
+    const { id, tags, ...rest } = input
+
+    const updated = db
+      .update(tasks)
+      .set({
+        ...rest,
+        ...(tags !== undefined ? { tagsJson: JSON.stringify(tags) } : {}),
+        updatedAt: now(),
+      })
+      .where(eq(tasks.id, id))
+      .returning()
+      .get()
+
+    return rowToTask(updated)
+  })
+
+  /**
+   * Toggle a task's completion state.
+   * When completing a recurring task, generates the next occurrence.
+   */
+  ipcMain.handle('tasks:toggleComplete', (_event, taskId: number) => {
+    const existing = db.select().from(tasks).where(eq(tasks.id, taskId)).get()
+
+    if (!existing) {
+      throw new Error(`Task ${taskId} not found`)
+    }
+
+    const willBeCompleted = !existing.completed
+    const timestamp = now()
+
+    const updated = db
+      .update(tasks)
+      .set({
+        completed: willBeCompleted,
+        completedAt: willBeCompleted ? timestamp : null,
+        updatedAt: timestamp,
+      })
+      .where(eq(tasks.id, taskId))
+      .returning()
+      .get()
+
+    // If the task is recurring and was just completed, create the next occurrence.
+    // Recurrence logic is handled separately to keep this handler lean.
+    if (willBeCompleted && existing.recurrenceRule) {
+      createNextRecurrence(existing)
+    }
+
+    return rowToTask(updated)
+  })
+
+  /**
+   * Permanently delete a task and all its subtasks (cascade handled by DB).
+   */
+  ipcMain.handle('tasks:delete', (_event, taskId: number) => {
+    // Delete subtasks first (self-reference doesn't have DB-level cascade)
+    db.delete(tasks).where(eq(tasks.parentTaskId, taskId)).run()
+    db.delete(tasks).where(eq(tasks.id, taskId)).run()
+    return { success: true }
+  })
+
+  /**
+   * Move a task to a different list.
+   */
+  ipcMain.handle('tasks:move', (_event, taskId: number, targetListId: number | null) => {
+    db
+      .update(tasks)
+      .set({ listId: targetListId, updatedAt: now() })
+      .where(eq(tasks.id, taskId))
+      .run()
+    return { success: true }
+  })
+
+  /**
+   * Update the kanban column for a task (used by drag-and-drop).
+   */
+  ipcMain.handle('tasks:updateKanbanColumn', (_event, taskId: number, column: string) => {
+    db
+      .update(tasks)
+      .set({ kanbanColumn: column, updatedAt: now() })
+      .where(eq(tasks.id, taskId))
+      .run()
+    return { success: true }
+  })
+}
+
+/**
+ * Creates the next occurrence of a recurring task after it has been completed.
+ * Currently handles basic FREQ=DAILY, FREQ=WEEKLY, FREQ=MONTHLY patterns.
+ * Full iCal RRULE support will be added in a later phase.
+ */
+function createNextRecurrence(completedTask: typeof tasks.$inferSelect) {
+  if (!completedTask.dueDate || !completedTask.recurrenceRule) return
+
+  const baseDate = new Date(completedTask.dueDate)
+  const rule = completedTask.recurrenceRule.toUpperCase()
+  const nextDate = new Date(baseDate)
+
+  if (rule.includes('FREQ=DAILY')) {
+    nextDate.setDate(nextDate.getDate() + 1)
+  } else if (rule.includes('FREQ=WEEKLY')) {
+    nextDate.setDate(nextDate.getDate() + 7)
+  } else if (rule.includes('FREQ=MONTHLY')) {
+    nextDate.setMonth(nextDate.getMonth() + 1)
+  } else {
+    // Unsupported pattern — skip recurrence creation
+    return
+  }
+
+  const nextDateStr = nextDate.toISOString().split('T')[0]
+  const timestamp = now()
+
+  db.insert(tasks).values({
+    title: completedTask.title,
+    description: completedTask.description,
+    listId: completedTask.listId,
+    parentTaskId: null,
+    priority: completedTask.priority,
+    dueDate: nextDateStr,
+    startDate: null,
+    dueTime: completedTask.dueTime,
+    durationMinutes: completedTask.durationMinutes,
+    recurrenceRule: completedTask.recurrenceRule,
+    tagsJson: completedTask.tagsJson,
+    kanbanColumn: 'todo',
+    sortOrder: completedTask.sortOrder,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }).run()
+}

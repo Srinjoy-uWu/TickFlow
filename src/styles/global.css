@@ -1,0 +1,135 @@
+/*
+ * Global CSS — imported once in main.tsx.
+ * Design tokens are defined as CSS custom properties so components
+ * can reference them and the theme toggle works without JS re-renders.
+ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Design tokens ────────────────────────────────────────────────────────── */
+
+:root {
+  /* Light theme (default) */
+  --color-bg-app:          #F5F6F8;
+  --color-bg-surface:      #FFFFFF;
+  --color-bg-sidebar:      #F0F1F4;
+  --color-bg-hover:        #ECEEF2;
+  --color-border:          #E2E4E9;
+  --color-text-primary:    #1E2022;
+  --color-text-secondary:  #8A9099;
+
+  /* Brand */
+  --color-primary:         #4772FA;
+  --color-primary-hover:   #3759C2;
+  --color-primary-light:   rgba(71, 114, 250, 0.12);
+  --color-accent:          #7066EE;
+
+  /* Priority */
+  --color-priority-high:   #FF3B30;
+  --color-priority-medium: #FF9500;
+  --color-priority-low:    #5856D6;
+
+  /* Status */
+  --color-success:         #34C759;
+  --color-overdue:         #FF3B30;
+  --color-due-today:       #4772FA;
+
+  /* Spacing / sizing */
+  --sidebar-width:         240px;
+  --detail-panel-width:    380px;
+  --task-row-min-height:   48px;
+}
+
+/* Dark theme — toggled by adding the .dark class to <html> */
+.dark {
+  --color-bg-app:         #121418;
+  --color-bg-surface:     #1E2028;
+  --color-bg-sidebar:     #161A21;
+  --color-bg-hover:       #252932;
+  --color-border:         #2A2E39;
+  --color-text-primary:   #ECEFF4;
+  --color-text-secondary: #8C93A3;
+}
+
+/* ── Base resets ──────────────────────────────────────────────────────────── */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-app);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Prevent text selection on drag */
+  user-select: none;
+}
+
+/* Allow text selection inside task titles and editor areas */
+input, textarea, [contenteditable], .selectable {
+  user-select: text;
+}
+
+/* ── Scrollbars — thin and unobtrusive ───────────────────────────────────── */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-secondary);
+}
+
+/* ── Focus rings — visible for keyboard users, hidden for mouse users ─────── */
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ── Utility classes ─────────────────────────────────────────────────────── */
+
+.drag-region {
+  /* Marks a region as the custom title bar drag area */
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  /* Prevents buttons inside the title bar from triggering window drag */
+  -webkit-app-region: no-drag;
+}
+
+/* Strikethrough animation for completed tasks */
+.task-completed-title {
+  text-decoration: line-through;
+  color: var(--color-text-secondary);
+  transition: color 0.3s ease, text-decoration 0.3s ease;
+}

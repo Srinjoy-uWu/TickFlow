@@ -1,0 +1,43 @@
+# ── Node / package managers ───────────────────────────────────────────────────
+node_modules/
+.pnpm-debug.log*
+npm-debug.log*
+
+# ── Build output ──────────────────────────────────────────────────────────────
+dist/
+dist-electron/
+release/
+
+# ── OS generated ──────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Editor directories ────────────────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ── Environment files ─────────────────────────────────────────────────────────
+# API keys and secrets must NEVER be committed
+.env
+.env.local
+.env.*.local
+
+# ── TypeScript ────────────────────────────────────────────────────────────────
+*.tsbuildinfo
+
+# ── Drizzle ───────────────────────────────────────────────────────────────────
+drizzle/
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+*.local
