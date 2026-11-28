@@ -12,9 +12,11 @@
 
 :root {
   /* Light theme (default) */
+  --color-bg-rail:         #EAECEF;
   --color-bg-app:          #F5F6F8;
   --color-bg-surface:      #FFFFFF;
-  --color-bg-sidebar:      #F0F1F4;
+  --color-bg-sidebar:      #F2F3F5;
+  --color-bg-input:        #F0F1F4;
   --color-bg-hover:        #ECEEF2;
   --color-border:          #E2E4E9;
   --color-text-primary:    #1E2022;
@@ -42,15 +44,17 @@
   --task-row-min-height:   48px;
 }
 
-/* Dark theme — toggled by adding the .dark class to <html> */
+/* Dark theme — TickTick charcoal palette */
 .dark {
-  --color-bg-app:         #121418;
-  --color-bg-surface:     #1E2028;
-  --color-bg-sidebar:     #161A21;
-  --color-bg-hover:       #252932;
-  --color-border:         #2A2E39;
-  --color-text-primary:   #ECEFF4;
-  --color-text-secondary: #8C93A3;
+  --color-bg-rail:        #161616;
+  --color-bg-app:         #191919;
+  --color-bg-surface:     #1E1E1E;
+  --color-bg-sidebar:     #1B1B1B;
+  --color-bg-input:       #262626;
+  --color-bg-hover:       #27272A;
+  --color-border:         #2C2C2E;
+  --color-text-primary:   #E8E8EA;
+  --color-text-secondary: #8A8A8E;
 }
 
 /* ── Base resets ──────────────────────────────────────────────────────────── */

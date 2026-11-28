@@ -15,7 +15,7 @@ function loadStoredTheme(): Theme {
   } catch {
     // Ignore storage access errors
   }
-  return 'light'
+  return 'dark'
 }
 
 function loadStoredSidebarWidth(): number {

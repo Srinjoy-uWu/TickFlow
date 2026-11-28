@@ -81,14 +81,14 @@ export function TaskItem({ task }: TaskItemProps) {
       onClick={() => setSelectedTask(task.id)}
       onKeyDown={(e) => e.key === 'Enter' && setSelectedTask(task.id)}
       className={`
-        group flex items-center gap-2.5 px-3 my-0.5
-        min-h-[var(--task-row-min-height)] rounded-xl cursor-pointer
-        border border-transparent
+        group flex items-center gap-2.5 px-2.5
+        min-h-[44px] rounded-lg cursor-pointer
+        border-b border-[var(--color-border)]/50
         transition-all duration-150
         ${
           isSelected
-            ? 'bg-[var(--color-primary-light)] border-[var(--color-primary)]/30 shadow-sm'
-            : 'hover:bg-[var(--color-bg-hover)] hover:border-[var(--color-border)] hover:shadow-sm'
+            ? 'bg-[var(--color-primary-light)]'
+            : 'hover:bg-[var(--color-bg-hover)]/70'
         }
       `}
     >

@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Toaster } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
 import { TitleBar } from '@components/layout/TitleBar'
+import { IconRail } from '@components/layout/IconRail'
 import { Sidebar } from '@components/layout/Sidebar'
 import { MainPanel } from '@components/layout/MainPanel'
 import { RightPanel } from '@components/layout/RightPanel'
@@ -9,11 +10,13 @@ import { QuickAddModal } from '@components/tasks/QuickAddModal'
 import { SmartFilterModal } from '@components/tasks/SmartFilterModal'
 
 /**
- * Root application component.
+ * Root application component — TickTick-faithful 4-column desktop layout:
+ *   IconRail (48px) | Sidebar (240px) | MainPanel (flex) | RightPanel (380px)
  */
 export default function App() {
   const theme = useUIStore((state) => state.theme)
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const root = document.documentElement
@@ -36,7 +39,6 @@ export default function App() {
     }
   }, [])
 
-  // Close the right detail panel with Escape when not focused inside a form field
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -56,9 +58,10 @@ export default function App() {
       <TitleBar />
 
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
+        <IconRail onFocusSearch={() => searchInputRef.current?.focus()} />
+        <Sidebar searchInputRef={searchInputRef} />
         <MainPanel />
-        {selectedTaskId !== null && <RightPanel taskId={selectedTaskId} />}
+        <RightPanel taskId={selectedTaskId} />
       </div>
 
       <QuickAddModal />

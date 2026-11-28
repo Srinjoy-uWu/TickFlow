@@ -144,8 +144,8 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
         onClick={() => inputRef.current?.focus()}
         className="
           quick-add-box group cursor-text
-          rounded-xl border border-[var(--color-border)]
-          bg-[var(--color-bg-app)]
+          rounded-lg border border-transparent
+          bg-[var(--color-bg-input)]
         "
       >
         <div className="flex items-center gap-3 px-4 py-2.5">

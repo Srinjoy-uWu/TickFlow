@@ -1,46 +1,32 @@
 import { Minus, Square, X } from 'lucide-react'
 
 /**
- * Custom title bar with window controls.
- * The drag region lets users move the frameless window by clicking and dragging.
- * Buttons sit outside the drag region so they remain clickable.
+ * Minimal, frameless title bar that blends seamlessly into the app background.
  */
 export function TitleBar() {
   return (
     <div
       className="
         drag-region flex items-center justify-between
-        h-10 px-4 shrink-0
-        bg-[var(--color-bg-sidebar)]
+        h-8 px-3 shrink-0
+        bg-[var(--color-bg-rail)]
         border-b border-[var(--color-border)]
       "
     >
-      {/* App name */}
-      <span className="no-drag text-[13px] font-semibold text-[var(--color-text-primary)] select-none">
+      <span className="no-drag text-[12px] font-medium text-[var(--color-text-secondary)] select-none">
         TickFlow
       </span>
 
-      {/* Window control buttons */}
-      <div className="no-drag flex items-center gap-1">
-        <TitleBarButton
-          label="Minimise"
-          onClick={() => window.api.window.minimise()}
-        >
+      <div className="no-drag flex items-center gap-0.5">
+        <TitleBarButton label="Minimise" onClick={() => window.api.window.minimise()}>
           <Minus size={12} />
         </TitleBarButton>
 
-        <TitleBarButton
-          label="Maximise / Restore"
-          onClick={() => window.api.window.maximise()}
-        >
-          <Square size={11} />
+        <TitleBarButton label="Maximise / Restore" onClick={() => window.api.window.maximise()}>
+          <Square size={10} />
         </TitleBarButton>
 
-        <TitleBarButton
-          label="Close"
-          onClick={() => window.api.window.close()}
-          isClose
-        >
+        <TitleBarButton label="Close" onClick={() => window.api.window.close()} isClose>
           <X size={12} />
         </TitleBarButton>
       </div>
@@ -65,7 +51,7 @@ function TitleBarButton({ label, onClick, isClose, children }: TitleBarButtonPro
         w-8 h-6 rounded
         text-[var(--color-text-secondary)]
         transition-colors duration-150
-        hover:bg-[var(--color-bg-hover)]
+        hover:bg-[var(--color-bg-hover)] hover:text-[var(--color-text-primary)]
         ${isClose ? 'hover:!bg-red-500 hover:!text-white' : ''}
       `}
     >
