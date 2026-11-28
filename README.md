@@ -45,11 +45,44 @@ TickFlow ships with everything locked behind TickTick's paywall — for free, fo
 
 ---
 
-## 🚀 Download
+## 🚀 Download & Install (Windows 10 / 11)
 
-> **Windows 10 / 11 (x64)** — Standalone `.exe` installer. No internet connection required after install.
+> **Windows 10 / 11 (x64)** — Standalone `.exe` installer. No account or internet connection required.
 
-Head to the [**Releases page**](https://github.com/Srinjoy-uWu/TickFlow/releases) to download the latest version.
+1. Download the latest `TickFlow-Windows-x.x.x-Setup.exe` from the [**Releases page**](https://github.com/Srinjoy-uWu/TickFlow/releases) (or build it yourself below).
+2. Double-click the `.exe` installer, choose your install folder, and finish the setup wizard.
+3. Launch **TickFlow** from your Desktop or Start Menu shortcut.
+4. All your tasks, lists, and filters are stored locally at `%APPDATA%\TickFlow\tickflow.db` — upgrading to a newer `.exe` preserves your existing data.
+
+---
+
+## 📖 How to Use TickFlow
+
+### Natural Language Quick-Add
+Type naturally into the bottom quick-add bar (or press `Ctrl+Shift+N` anywhere on Windows):
+
+```text
+Buy groceries tomorrow at 6pm !high #errands ^Personal
+```
+
+- **Dates & Times:** `today`, `tomorrow`, `next Friday`, `Dec 14`, `at 6pm`, `9:30am`
+- **Priority:** `!high` / `!1`, `!medium` / `!2`, `!low` / `!3`
+- **Tags:** `#work`, `#errands`, `#finance`
+- **List Routing:** `^Personal`, `^Work`
+
+### Views & Shortcuts
+
+| Shortcut / Control | Action |
+|--------------------|--------|
+| `Ctrl+N` | Focus Quick-Add bar |
+| `Ctrl+Shift+N` | Global Quick-Add modal (works even when minimised) |
+| `Ctrl+K` | Search tasks across all lists |
+| `Enter` / `Shift+Enter` | Save task / Save & open Task Detail inspector |
+| `Escape` | Close the Task Detail panel |
+| **List \| Kanban \| Timeline** | Switch any list between List, drag-and-drop Kanban, and 14-day Timeline |
+| **Calendar** (sidebar) | Full Month / Week / Day / Agenda calendar view |
+| **Filters** (`+` in sidebar) | Create and save custom Smart Filters |
+| **Sun / Moon** (bottom-left) | Toggle Light & Dark mode |
 
 ---
 
@@ -77,28 +110,36 @@ Head to the [**Releases page**](https://github.com/Srinjoy-uWu/TickFlow/releases
 - [pnpm](https://pnpm.io/) v9 or higher (`npm install -g pnpm`)
 - [Git](https://git-scm.com/)
 
-### Getting Started
+### Getting Started (Run Locally)
 
 ```bash
-# Clone the repository
+# 1. Clone the repository
 git clone https://github.com/Srinjoy-uWu/TickFlow.git
 cd TickFlow
 
-# Install dependencies
+# 2. Install dependencies (uses hoisted nodeLinker in pnpm-workspace.yaml)
 pnpm install
 
-# Start the development server
+# 3. Start the app in development mode with hot reload
 pnpm dev
 ```
 
-### Build a Windows Installer
+### Build the Updated Windows Installer (`.exe`)
+
+Whenever you pull new updates or finish a change, rebuild the standalone Windows installer with:
 
 ```bash
-# Build the production installer (.exe)
-pnpm build:win
+# 1. (Optional) Verify lint, types, and unit tests first
+pnpm lint && pnpm typecheck && pnpm test
 
-# The installer will be output to: release/TickFlow-Windows-x.x.x-Setup.exe
+# 2. Build and package the NSIS .exe installer
+pnpm build:win
 ```
+
+The updated installer is generated at:
+`release/TickFlow-Windows-<version>-Setup.exe` (for example, `release/TickFlow-Windows-0.2.0-Setup.exe`).
+
+> **Note:** `pnpm-workspace.yaml` uses `nodeLinker: hoisted` and `electron-builder.json5` sets `signAndEditExecutable: false` so `better-sqlite3` and the NSIS `.exe` build cleanly on Windows 10/11 without needing elevated privileges or Windows Developer Mode.
 
 ### Available Scripts
 
