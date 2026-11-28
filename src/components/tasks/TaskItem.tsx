@@ -81,10 +81,15 @@ export function TaskItem({ task }: TaskItemProps) {
       onClick={() => setSelectedTask(task.id)}
       onKeyDown={(e) => e.key === 'Enter' && setSelectedTask(task.id)}
       className={`
-        group flex items-center gap-2.5 px-3
-        min-h-[var(--task-row-min-height)] rounded-lg cursor-pointer
+        group flex items-center gap-2.5 px-3 my-0.5
+        min-h-[var(--task-row-min-height)] rounded-xl cursor-pointer
+        border border-transparent
         transition-all duration-150
-        ${isSelected ? 'bg-[var(--color-primary-light)]' : 'hover:bg-[var(--color-bg-hover)]'}
+        ${
+          isSelected
+            ? 'bg-[var(--color-primary-light)] border-[var(--color-primary)]/30 shadow-sm'
+            : 'hover:bg-[var(--color-bg-hover)] hover:border-[var(--color-border)] hover:shadow-sm'
+        }
       `}
     >
       {/* Drag handle — visible on hover */}
@@ -116,13 +121,13 @@ export function TaskItem({ task }: TaskItemProps) {
 
       {/* Hover quick-actions */}
       {!task.completed && (
-        <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+        <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
           <button
             type="button"
             aria-label="Schedule for today"
             title="Schedule for Today"
             onClick={handleScheduleToday}
-            className="p-1 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-surface)] transition-colors"
+            className="icon-touch p-1.5 rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-surface)]"
           >
             <Sun size={13} />
           </button>
@@ -131,7 +136,7 @@ export function TaskItem({ task }: TaskItemProps) {
             aria-label="Cycle priority"
             title="Cycle Priority"
             onClick={handleCyclePriority}
-            className="p-1 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-priority-high)] hover:bg-[var(--color-bg-surface)] transition-colors"
+            className="icon-touch p-1.5 rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-priority-high)] hover:bg-[var(--color-bg-surface)]"
           >
             <Flag size={13} />
           </button>
@@ -140,7 +145,7 @@ export function TaskItem({ task }: TaskItemProps) {
             aria-label="Delete task"
             title="Delete Task"
             onClick={handleDelete}
-            className="p-1 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-overdue)] hover:bg-[var(--color-bg-surface)] transition-colors"
+            className="icon-touch p-1.5 rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-overdue)] hover:bg-[var(--color-bg-surface)]"
           >
             <Trash2 size={13} />
           </button>
@@ -205,8 +210,9 @@ function Checkbox({ checked, priority, onClick }: CheckboxProps) {
       aria-label={checked ? 'Mark incomplete' : 'Mark complete'}
       onClick={onClick}
       className={`
-        shrink-0 w-[18px] h-[18px] rounded-[4px] border-2 flex items-center justify-center
-        transition-all duration-200 active:scale-90
+        shrink-0 w-[18px] h-[18px] rounded-[5px] border-2 flex items-center justify-center
+        transition-all duration-200 active:scale-90 hover:scale-110
+        hover:shadow-[0_0_8px_rgba(52,199,89,0.45)]
         ${checked
           ? 'bg-[var(--color-success)] border-[var(--color-success)]'
           : CHECKBOX_BORDER_COLOURS[priority]

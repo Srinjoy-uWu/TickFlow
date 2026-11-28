@@ -596,7 +596,7 @@ function SidebarFooter() {
         aria-label="Toggle theme"
         title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
         onClick={toggleTheme}
-        className="p-1.5 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-hover)] transition-colors"
+        className="icon-touch p-1.5 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-hover)]"
       >
         {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
       </button>
@@ -621,9 +621,9 @@ function SidebarItem({ icon, label, isActive, onClick, badge }: SidebarItemProps
     <button
       onClick={onClick}
       className={`
-        flex items-center gap-2.5 w-full px-4
+        group flex items-center gap-2.5 w-full px-4
         min-h-[34px] text-[13.5px] rounded-none
-        transition-colors duration-150
+        transition-all duration-150 active:scale-[0.99]
         ${
           isActive
             ? 'bg-[var(--color-primary-light)] text-[var(--color-primary)] font-medium border-l-[3px] border-[var(--color-primary)] pl-[13px]'
@@ -631,7 +631,13 @@ function SidebarItem({ icon, label, isActive, onClick, badge }: SidebarItemProps
         }
       `}
     >
-      <span className={isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-secondary)]'}>
+      <span
+        className={`transition-transform duration-150 group-hover:scale-110 ${
+          isActive
+            ? 'text-[var(--color-primary)] drop-shadow-[0_0_6px_rgba(71,114,250,0.4)]'
+            : 'text-[var(--color-text-secondary)] group-hover:text-[var(--color-primary)]'
+        }`}
+      >
         {icon}
       </span>
       <span className="flex-1 text-left truncate">{label}</span>

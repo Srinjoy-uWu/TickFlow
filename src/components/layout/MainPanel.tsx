@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpDown, BarChart2, Calendar, Columns3, Flame, GanttChart, List, Timer } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
@@ -38,6 +39,7 @@ const VIEW_MODES: { value: ViewType; label: string; icon: React.ReactNode }[] = 
  */
 export function MainPanel() {
   const queryClient = useQueryClient()
+  const quickAddInputRef = useRef<HTMLInputElement>(null)
   const {
     activeSmartListId,
     activeListId,
@@ -218,8 +220,19 @@ export function MainPanel() {
         </div>
       </div>
 
-      {/* Content — scrollable */}
-      <div className="flex-1 overflow-y-auto px-4">
+      {/* Quick-add bar — pinned at the top like TickTick */}
+      <QuickAddBar inputRef={quickAddInputRef} />
+
+      {/* Content — clicking blank space or empty state focuses quick-add */}
+      <div
+        className="flex-1 overflow-y-auto px-4"
+        onClick={(e) => {
+          const target = e.target as HTMLElement
+          if (e.target === e.currentTarget || target.closest('[data-blank-area="true"]')) {
+            quickAddInputRef.current?.focus()
+          }
+        }}
+      >
         {trimmedSearch ? (
           <TaskListView searchQuery={trimmedSearch} />
         ) : activeTag ? (
@@ -232,9 +245,6 @@ export function MainPanel() {
           <TaskListView listId={activeListId} />
         ) : null}
       </div>
-
-      {/* Quick-add bar — pinned to the bottom */}
-      <QuickAddBar />
     </main>
   )
 }

@@ -94,14 +94,17 @@ function TaskListSkeleton() {
 
 function EmptyState({ isSearch }: { isSearch: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 text-center">
+    <div
+      data-blank-area="true"
+      className="flex flex-col items-center justify-center py-20 text-center cursor-text"
+    >
       <p className="text-[16px] text-[var(--color-text-secondary)]">
         {isSearch ? 'No matching tasks found' : 'No tasks here'}
       </p>
       <p className="text-[13px] text-[var(--color-text-secondary)] mt-1">
         {isSearch
           ? 'Try a different keyword'
-          : 'Add a task below or press Ctrl+N to get started'}
+          : 'Just start typing or click anywhere to add a task'}
       </p>
     </div>
   )

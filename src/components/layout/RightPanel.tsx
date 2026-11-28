@@ -15,9 +15,11 @@ export function RightPanel({ taskId }: RightPanelProps) {
   return (
     <aside
       className="
+        animate-slide-in-right
         flex flex-col shrink-0 overflow-hidden
         bg-[var(--color-bg-surface)]
         border-l border-[var(--color-border)]
+        shadow-[-4px_0_16px_rgba(0,0,0,0.04)]
       "
       style={{ width: 'var(--detail-panel-width)' }}
     >
