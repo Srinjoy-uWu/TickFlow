@@ -7,6 +7,14 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.4.1] - 2026-11-29
+
+### Changed
+- Replaced all glow/box-shadow hover effects with fluid spring-motion (`cubic-bezier(0.22, 1, 0.36, 1)`)
+- Tactile lift (`translateY(-1px)`) + press (`scale(0.93)`) micro-interactions on icon and button elements
+- Fluid border and background transitions on quick-add box and task rows
+- Cleaner, shadow-free hairline dividers throughout the 4-column layout
+
 ## [0.4.0] - 2026-11-29
 
 ### Added
