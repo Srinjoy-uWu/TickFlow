@@ -211,8 +211,7 @@ function Checkbox({ checked, priority, onClick }: CheckboxProps) {
       onClick={onClick}
       className={`
         shrink-0 w-[18px] h-[18px] rounded-[5px] border-2 flex items-center justify-center
-        transition-all duration-200 active:scale-90 hover:scale-110
-        hover:shadow-[0_0_8px_rgba(52,199,89,0.45)]
+        transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:scale-105
         ${checked
           ? 'bg-[var(--color-success)] border-[var(--color-success)]'
           : CHECKBOX_BORDER_COLOURS[priority]

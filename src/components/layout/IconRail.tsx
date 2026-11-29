@@ -38,7 +38,7 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
       <div className="flex flex-col items-center gap-2">
         <div
           title="TickFlow"
-          className="w-8 h-8 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center font-bold text-[14px] shadow-[0_0_12px_rgba(71,114,250,0.45)] mb-2 select-none"
+          className="w-8 h-8 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center font-bold text-[14px] mb-2 select-none transition-transform duration-200 hover:scale-105 active:scale-95"
         >
           T
         </div>
@@ -136,7 +136,7 @@ function RailButton({ label, isActive, onClick, children }: RailButtonProps) {
         icon-touch w-9 h-9 rounded-lg flex items-center justify-center
         ${
           isActive
-            ? 'bg-[var(--color-primary-light)] text-[var(--color-primary)] shadow-[0_0_10px_rgba(71,114,250,0.3)]'
+            ? 'bg-[var(--color-primary-light)] text-[var(--color-primary)]'
             : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
         }
       `}
