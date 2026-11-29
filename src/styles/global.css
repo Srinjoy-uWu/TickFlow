@@ -178,14 +178,12 @@ input, textarea, [contenteditable], .selectable {
   transition: border-color 180ms var(--ease-fluid), background-color 180ms var(--ease-fluid), transform 180ms var(--ease-fluid);
 }
 
-.quick-add-box:hover {
-  border-color: var(--color-border);
-  background-color: var(--color-bg-hover);
+.task-row {
+  transition: background-color 160ms var(--ease-fluid), border-color 160ms var(--ease-fluid), transform 160ms var(--ease-fluid);
 }
 
-.quick-add-box:focus-within {
-  border-color: var(--color-primary);
-  background-color: var(--color-bg-surface);
+.task-row:active {
+  transform: scale(0.996);
 }
 
 .icon-touch {

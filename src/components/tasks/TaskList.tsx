@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ChevronRight, CheckCircle2, Search } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
 import { sortTasks, splitActiveAndCompleted } from '@lib/taskUtils'
 import { KanbanBoard } from '@components/kanban/KanbanBoard'
@@ -69,7 +71,7 @@ export function TaskList({
   const sortedActive = sortTasks(active, sortBy)
 
   return (
-    <div className="py-2">
+    <div className="py-1.5 space-y-0.5">
       {sortedActive.map((task) => (
         <TaskItem key={task.id} task={task} />
       ))}
@@ -85,7 +87,7 @@ function TaskListSkeleton() {
       {[1, 2, 3, 4].map((i) => (
         <div
           key={i}
-          className="h-12 rounded-lg bg-[var(--color-bg-hover)] animate-pulse"
+          className="h-11 rounded-lg bg-[var(--color-bg-hover)]/60 animate-pulse"
         />
       ))}
     </div>
@@ -96,34 +98,52 @@ function EmptyState({ isSearch }: { isSearch: boolean }) {
   return (
     <div
       data-blank-area="true"
-      className="flex flex-col items-center justify-center py-20 text-center cursor-text"
+      className="flex flex-col items-center justify-center py-24 text-center cursor-text select-none"
     >
-      <p className="text-[16px] text-[var(--color-text-secondary)]">
-        {isSearch ? 'No matching tasks found' : 'No tasks here'}
+      <div className="w-11 h-11 rounded-2xl bg-[var(--color-bg-input)] flex items-center justify-center mb-3 text-[var(--color-text-secondary)]">
+        {isSearch ? <Search size={20} strokeWidth={1.6} /> : <CheckCircle2 size={20} strokeWidth={1.6} />}
+      </div>
+      <p className="text-[14px] font-medium text-[var(--color-text-secondary)]">
+        {isSearch ? 'No matching tasks' : 'All clear'}
       </p>
-      <p className="text-[13px] text-[var(--color-text-secondary)] mt-1">
+      <p className="text-[12.5px] text-[var(--color-text-secondary)]/75 mt-1">
         {isSearch
-          ? 'Try a different keyword'
-          : 'Just start typing or click anywhere to add a task'}
+          ? 'Try a different keyword or filter'
+          : 'Click here or start typing anywhere to add a task'}
       </p>
     </div>
   )
 }
 
 function CompletedSection({ tasks }: { tasks: Task[] }) {
+  const [isOpen, setIsOpen] = useState(false)
+
   return (
-    <div className="mt-4">
-      <details>
-        <summary className="flex items-center gap-2 cursor-pointer select-none py-2 px-2 text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors list-none">
-          <span>Completed</span>
-          <span className="text-[11px]">({tasks.length})</span>
-        </summary>
-        <div className="mt-1">
+    <div className="pt-3">
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="flex items-center gap-1.5 py-1.5 px-2.5 rounded-md text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]/60 transition-colors select-none"
+      >
+        <ChevronRight
+          size={13}
+          className={`transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isOpen ? 'rotate-90' : ''
+          }`}
+        />
+        <span>Completed</span>
+        <span className="px-1.5 py-px rounded-full text-[10.5px] bg-[var(--color-bg-input)] text-[var(--color-text-secondary)]">
+          {tasks.length}
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="mt-1 space-y-0.5 animate-fade-scale">
           {tasks.map((task) => (
             <TaskItem key={task.id} task={task} />
           ))}
         </div>
-      </details>
+      )}
     </div>
   )
 }

@@ -171,17 +171,17 @@ export function MainPanel() {
   return (
     <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
       {/* Panel header */}
-      <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-3 shrink-0">
+      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2.5 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           {(activeList || activeCustomFilter) && !trimmedSearch && (
             <span
-              className="w-3 h-3 rounded-full shrink-0"
+              className="w-2.5 h-2.5 rounded-full shrink-0"
               style={{
                 backgroundColor: activeList?.color ?? activeCustomFilter?.color ?? '#4772FA',
               }}
             />
           )}
-          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)] truncate">
+          <h1 className="text-[20px] font-semibold tracking-tight text-[var(--color-text-primary)] truncate">
             {title}
           </h1>
         </div>
@@ -197,9 +197,9 @@ export function MainPanel() {
                   title={mode.label}
                   aria-label={`${mode.label} view`}
                   onClick={() => handleViewChange(mode.value)}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-md text-[12px] font-medium transition-colors ${
+                  className={`icon-touch flex items-center gap-1 px-2 py-1 rounded-md text-[12px] font-medium transition-colors ${
                     viewType === mode.value
-                      ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)] shadow-sm'
+                      ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)]'
                       : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                   }`}
                 >
@@ -212,13 +212,13 @@ export function MainPanel() {
 
           {/* Sort selector */}
           {viewType === 'list' && (
-            <div className="flex items-center gap-1.5">
-              <ArrowUpDown size={13} className="text-[var(--color-text-secondary)]" />
+            <div className="flex items-center gap-1 rounded-lg border border-[var(--color-border)] px-2 py-1 bg-[var(--color-bg-app)] hover:border-[var(--color-text-secondary)]/40 transition-colors">
+              <ArrowUpDown size={12} className="text-[var(--color-text-secondary)] shrink-0" />
               <select
                 aria-label="Sort tasks"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as TaskSortBy)}
-                className="bg-transparent text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] border border-[var(--color-border)] rounded-md px-2 py-1 cursor-pointer outline-none"
+                className="bg-transparent text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] cursor-pointer outline-none"
               >
                 {SORT_OPTIONS.map((opt) => (
                   <option

@@ -7,6 +7,14 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.4.2] - 2026-11-29
+
+### Changed
+- **Quick-add input bar**: Cleaner inline expander with focus border, clear (`×`) button, contextual NLP token chips, and helpful syntax tip on focus
+- **Task rows**: Tighter TickTick-style two-line layout (title + inline tags/due date sub-row), subtle active press feedback, and smoother hover quick-actions
+- **Task list & empty state**: Animated collapsible Completed section with chevron & count pill, plus a cleaner All-Clear empty state
+- **Header & toolbar**: Refined typography, shadow-free view mode switcher, and integrated sort selector
+
 ## [0.4.1] - 2026-11-29
 
 ### Changed

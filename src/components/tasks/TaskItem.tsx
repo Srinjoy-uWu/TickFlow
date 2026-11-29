@@ -10,21 +10,17 @@ interface TaskItemProps {
   task: Task
 }
 
-const PRIORITY_COLOURS: Record<Priority, string> = {
-  none:   'text-[var(--color-text-secondary)]',
+const PRIORITY_BG: Record<Priority, string> = {
+  none:   '',
   low:    'text-[var(--color-priority-low)]',
   medium: 'text-[var(--color-priority-medium)]',
   high:   'text-[var(--color-priority-high)]',
 }
 
-/**
- * A single task row with TickTick-style hover quick-actions and completion feedback.
- */
 export function TaskItem({ task }: TaskItemProps) {
   const queryClient = useQueryClient()
   const setSelectedTask = useUIStore((state) => state.setSelectedTask)
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
-
   const isSelected = selectedTaskId === task.id
 
   const invalidateTasks = () => {
@@ -53,25 +49,10 @@ export function TaskItem({ task }: TaskItemProps) {
     },
   })
 
-  const handleCheckboxClick = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    toggleComplete.mutate()
-  }
-
-  const handleScheduleToday = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    updateTask.mutate({ dueDate: format(new Date(), 'yyyy-MM-dd') })
-  }
-
-  const handleCyclePriority = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    updateTask.mutate({ priority: getNextPriority(task.priority) })
-  }
-
-  const handleDelete = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    deleteTask.mutate()
-  }
+  const handleCheckboxClick = (e: React.MouseEvent) => { e.stopPropagation(); toggleComplete.mutate() }
+  const handleScheduleToday = (e: React.MouseEvent) => { e.stopPropagation(); updateTask.mutate({ dueDate: format(new Date(), 'yyyy-MM-dd') }) }
+  const handleCyclePriority  = (e: React.MouseEvent) => { e.stopPropagation(); updateTask.mutate({ priority: getNextPriority(task.priority) }) }
+  const handleDelete         = (e: React.MouseEvent) => { e.stopPropagation(); deleteTask.mutate() }
 
   return (
     <div
@@ -81,20 +62,18 @@ export function TaskItem({ task }: TaskItemProps) {
       onClick={() => setSelectedTask(task.id)}
       onKeyDown={(e) => e.key === 'Enter' && setSelectedTask(task.id)}
       className={`
-        group flex items-center gap-2.5 px-2.5
-        min-h-[44px] rounded-lg cursor-pointer
-        border-b border-[var(--color-border)]/50
-        transition-all duration-150
-        ${
-          isSelected
-            ? 'bg-[var(--color-primary-light)]'
-            : 'hover:bg-[var(--color-bg-hover)]/70'
+        task-row group flex items-center gap-2 px-3
+        min-h-[46px] rounded-lg cursor-pointer
+        transition-all duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]
+        ${isSelected
+          ? 'bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30'
+          : 'border border-transparent hover:bg-[var(--color-bg-hover)]'
         }
       `}
     >
-      {/* Drag handle — visible on hover */}
+      {/* Drag handle */}
       <span
-        className="text-[var(--color-border)] shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150"
+        className="text-[var(--color-border)] shrink-0 opacity-0 group-hover:opacity-60 transition-opacity duration-150 cursor-grab select-none text-[16px] leading-none"
         aria-hidden
       >
         ⠿
@@ -107,87 +86,100 @@ export function TaskItem({ task }: TaskItemProps) {
         onClick={handleCheckboxClick}
       />
 
-      {/* Title */}
-      <div className="flex-1 min-w-0">
+      {/* Title + meta row */}
+      <div className="flex-1 min-w-0 py-0.5">
         <span
           className={`
-            block text-[14px] truncate transition-colors duration-200
-            ${task.completed ? 'line-through text-[var(--color-text-secondary)]' : 'text-[var(--color-text-primary)]'}
+            block text-[13.5px] leading-snug truncate transition-colors duration-200
+            ${task.completed
+              ? 'line-through text-[var(--color-text-secondary)]'
+              : 'text-[var(--color-text-primary)]'
+            }
           `}
         >
           {task.title}
         </span>
+
+        {/* Sub-meta: tags + date in one tight row below title */}
+        {(task.tags.length > 0 || task.dueDate) && (
+          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+            {task.tags.slice(0, 2).map((tag) => (
+              <TagBadge key={tag} label={tag} />
+            ))}
+            {task.dueDate && (
+              <DueDateBadge
+                dueDate={task.dueDate}
+                dueTime={task.dueTime}
+                completed={task.completed}
+              />
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Hover quick-actions */}
+      {/* Indicators (always visible on right) */}
+      <div className="flex items-center gap-1 shrink-0">
+        {task.recurrenceRule && (
+          <Repeat size={12} className="text-[var(--color-text-secondary)] opacity-60" aria-label="Recurring" />
+        )}
+        {task.priority !== 'none' && (
+          <Flag
+            size={12}
+            className={`shrink-0 ${PRIORITY_BG[task.priority]}`}
+            fill="currentColor"
+          />
+        )}
+      </div>
+
+      {/* Hover quick-actions — slide in from right */}
       {!task.completed && (
-        <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-          <button
-            type="button"
+        <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+          <QuickActionBtn
             aria-label="Schedule for today"
             title="Schedule for Today"
             onClick={handleScheduleToday}
-            className="icon-touch p-1.5 rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-surface)]"
+            hoverColor="hover:text-[var(--color-primary)]"
           >
             <Sun size={13} />
-          </button>
-          <button
-            type="button"
+          </QuickActionBtn>
+          <QuickActionBtn
             aria-label="Cycle priority"
             title="Cycle Priority"
             onClick={handleCyclePriority}
-            className="icon-touch p-1.5 rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-priority-high)] hover:bg-[var(--color-bg-surface)]"
+            hoverColor="hover:text-[var(--color-priority-high)]"
           >
             <Flag size={13} />
-          </button>
-          <button
-            type="button"
+          </QuickActionBtn>
+          <QuickActionBtn
             aria-label="Delete task"
             title="Delete Task"
             onClick={handleDelete}
-            className="icon-touch p-1.5 rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-overdue)] hover:bg-[var(--color-bg-surface)]"
+            hoverColor="hover:text-[var(--color-overdue)]"
           >
             <Trash2 size={13} />
-          </button>
+          </QuickActionBtn>
         </div>
-      )}
-
-      {/* Tags */}
-      {task.tags.length > 0 && (
-        <div className="flex gap-1 shrink-0">
-          {task.tags.slice(0, 2).map((tag) => (
-            <TagBadge key={tag} label={tag} />
-          ))}
-        </div>
-      )}
-
-      {/* Repeat indicator */}
-      {task.recurrenceRule && (
-        <Repeat
-          size={12}
-          className="shrink-0 text-[var(--color-text-secondary)]"
-          aria-label="Recurring task"
-        />
-      )}
-
-      {/* Priority flag */}
-      {task.priority !== 'none' && (
-        <Flag
-          size={13}
-          className={`shrink-0 ${PRIORITY_COLOURS[task.priority]}`}
-          fill="currentColor"
-        />
-      )}
-
-      {/* Due date & time */}
-      {task.dueDate && (
-        <DueDateBadge
-          dueDate={task.dueDate}
-          dueTime={task.dueTime}
-          completed={task.completed}
-        />
       )}
     </div>
+  )
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+interface QuickActionBtnProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  hoverColor: string
+  children: React.ReactNode
+}
+
+function QuickActionBtn({ hoverColor, children, ...rest }: QuickActionBtnProps) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={`icon-touch p-1.5 rounded-md text-[var(--color-text-secondary)] ${hoverColor} hover:bg-[var(--color-bg-surface)]`}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -197,7 +189,7 @@ interface CheckboxProps {
   onClick: (e: React.MouseEvent) => void
 }
 
-const CHECKBOX_BORDER_COLOURS: Record<Priority, string> = {
+const CHECKBOX_BORDER: Record<Priority, string> = {
   none:   'border-[var(--color-border)]',
   low:    'border-[var(--color-priority-low)]',
   medium: 'border-[var(--color-priority-medium)]',
@@ -210,24 +202,18 @@ function Checkbox({ checked, priority, onClick }: CheckboxProps) {
       aria-label={checked ? 'Mark incomplete' : 'Mark complete'}
       onClick={onClick}
       className={`
-        shrink-0 w-[18px] h-[18px] rounded-[5px] border-2 flex items-center justify-center
-        transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 hover:scale-105
+        shrink-0 w-[18px] h-[18px] rounded-[5px] border-[1.8px] flex items-center justify-center
+        transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]
+        active:scale-90 hover:scale-110
         ${checked
           ? 'bg-[var(--color-success)] border-[var(--color-success)]'
-          : CHECKBOX_BORDER_COLOURS[priority]
+          : `${CHECKBOX_BORDER[priority]} hover:border-[var(--color-success)]`
         }
-        hover:border-[var(--color-success)]
       `}
     >
       {checked && (
         <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-          <path
-            d="M1 4L3.5 6.5L9 1"
-            stroke="white"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
     </button>
@@ -236,7 +222,7 @@ function Checkbox({ checked, priority, onClick }: CheckboxProps) {
 
 function TagBadge({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+    <span className="inline-flex items-center px-1.5 py-px rounded-full text-[10.5px] font-medium bg-[var(--color-primary-light)] text-[var(--color-primary)]">
       #{label}
     </span>
   )
@@ -252,17 +238,14 @@ function DueDateBadge({ dueDate, dueTime, completed }: DueDateBadgeProps) {
   const { label, status } = formatDueDateInfo(dueDate, completed)
 
   const colourClass =
-    status === 'completed'
-      ? 'text-[var(--color-text-secondary)]'
-      : status === 'overdue'
-      ? 'text-[var(--color-overdue)]'
-      : status === 'today'
-      ? 'text-[var(--color-due-today)]'
-      : 'text-[var(--color-text-secondary)]'
+    status === 'completed' ? 'text-[var(--color-text-secondary)]'
+    : status === 'overdue'  ? 'text-[var(--color-overdue)]'
+    : status === 'today'    ? 'text-[var(--color-due-today)]'
+    : 'text-[var(--color-text-secondary)]'
 
   return (
-    <span className={`flex items-center gap-1 text-[12px] font-medium shrink-0 ${colourClass}`}>
-      <CalendarIcon size={11} />
+    <span className={`flex items-center gap-0.5 text-[11px] font-medium shrink-0 ${colourClass}`}>
+      <CalendarIcon size={10} />
       {label}
       {dueTime ? ` · ${dueTime}` : ''}
     </span>
