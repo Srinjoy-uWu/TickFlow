@@ -7,6 +7,13 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.3.2] - 2026-11-29
+
+### Changed
+- Redesigned desktop shell into TickTick's 4-column dark-mode layout (Icon Rail, Sidebar, Task List, Right Detail Panel)
+- Set dark charcoal theme as default (with Light mode toggle in the Icon Rail)
+- Added subtle empty-state watermark in Right Panel and hairline row dividers
+
 ## [0.3.1] - 2026-11-29
 
 ### Changed
