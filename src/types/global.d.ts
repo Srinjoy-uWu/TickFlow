@@ -13,7 +13,11 @@ import type {
   HabitWithLogs,
   CreateHabitInput,
   PomodoroSession,
+  ApiKeyStatus,
+  AIChatMessage,
+  LLMProvider,
 } from './types'
+import type { GeneratedSchedule, TimeBlock } from '../lib/aiSchemas'
 
 /**
  * Extends the global Window interface with the TickFlow API bridge.
@@ -85,6 +89,27 @@ declare global {
         startSession: (input: { taskId?: number | null; durationMinutes: number }) => Promise<PomodoroSession>
         completeSession: (sessionId: number) => Promise<PomodoroSession>
         getSessions: (days?: number) => Promise<PomodoroSession[]>
+      }
+
+      settings: {
+        getApiKeyStatus: () => Promise<ApiKeyStatus>
+        setApiKey: (
+          provider: LLMProvider,
+          apiKey: string
+        ) => Promise<{ configured: boolean; masked?: string }>
+      }
+
+      ai: {
+        generateSchedule: (input: {
+          prompt: string
+          provider: LLMProvider
+          mode: 'daily' | 'weekly'
+        }) => Promise<GeneratedSchedule>
+        chat: (input: { messages: AIChatMessage[]; provider: LLMProvider }) => Promise<string>
+        importSchedule: (input: {
+          defaultDate: string
+          blocks: TimeBlock[]
+        }) => Promise<{ importedCount: number }>
       }
 
       on: (channel: string, callback: (...args: unknown[]) => void) => void

@@ -91,9 +91,9 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
       {/* Bottom: AI Planner + Theme + Settings */}
       <div className="flex flex-col items-center gap-2">
         <RailButton
-          label="AI Planner (Phase 4)"
-          isActive={false}
-          onClick={() => toast.info('AI Planner is coming in Phase 4')}
+          label="AI Planner"
+          isActive={activeToolView === 'ai-planner'}
+          onClick={() => setActiveToolView('ai-planner')}
         >
           <Bot size={18} />
         </RailButton>

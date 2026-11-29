@@ -7,6 +7,14 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.4.0] - 2026-11-29
+
+### Added
+- Multi-LLM AI Planner (OpenAI, Anthropic Claude, Google Gemini)
+- Daily and 7-day time-blocked Schedule Generator with Zod validation and one-click Calendar import
+- Context-aware AI Chat assistant (reads live pending tasks & habits)
+- Encrypted local API key storage using Electron safeStorage (Windows DPAPI)
+
 ## [0.3.2] - 2026-11-29
 
 ### Changed

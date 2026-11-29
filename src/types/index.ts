@@ -125,6 +125,17 @@ export interface HabitWithLogs extends Habit {
   logs: HabitLog[]
 }
 
+export interface ApiKeyStatus {
+  openai: string | null
+  claude: string | null
+  gemini: string | null
+}
+
+export interface AIChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Habits
 // ─────────────────────────────────────────────────────────────────────────────

@@ -14,7 +14,11 @@ import type {
   HabitWithLogs,
   CreateHabitInput,
   PomodoroSession,
+  ApiKeyStatus,
+  AIChatMessage,
+  LLMProvider,
 } from '../../src/types'
+import type { GeneratedSchedule, TimeBlock } from '../../src/lib/aiSchemas'
 
 /**
  * The context bridge is the ONLY communication channel between the renderer
@@ -152,6 +156,37 @@ contextBridge.exposeInMainWorld('api', {
 
     getSessions: (days?: number): Promise<PomodoroSession[]> =>
       ipcRenderer.invoke('pomodoro:getSessions', days),
+  },
+
+  // ── Settings & API Keys ────────────────────────────────────────────────────
+  settings: {
+    getApiKeyStatus: (): Promise<ApiKeyStatus> =>
+      ipcRenderer.invoke('settings:getApiKeyStatus'),
+
+    setApiKey: (
+      provider: LLMProvider,
+      apiKey: string
+    ): Promise<{ configured: boolean; masked?: string }> =>
+      ipcRenderer.invoke('settings:setApiKey', provider, apiKey),
+  },
+
+  // ── AI Planner ─────────────────────────────────────────────────────────────
+  ai: {
+    generateSchedule: (input: {
+      prompt: string
+      provider: LLMProvider
+      mode: 'daily' | 'weekly'
+    }): Promise<GeneratedSchedule> =>
+      ipcRenderer.invoke('ai:generateSchedule', input),
+
+    chat: (input: { messages: AIChatMessage[]; provider: LLMProvider }): Promise<string> =>
+      ipcRenderer.invoke('ai:chat', input),
+
+    importSchedule: (input: {
+      defaultDate: string
+      blocks: TimeBlock[]
+    }): Promise<{ importedCount: number }> =>
+      ipcRenderer.invoke('ai:importSchedule', input),
   },
 
   // ── Events from main → renderer ────────────────────────────────────────────

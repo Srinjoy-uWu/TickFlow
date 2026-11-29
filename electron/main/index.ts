@@ -5,6 +5,8 @@ import { registerTaskIpcHandlers } from './ipc/tasks.ipc'
 import { registerListIpcHandlers } from './ipc/lists.ipc'
 import { registerHabitIpcHandlers } from './ipc/habits.ipc'
 import { registerPomodoroIpcHandlers } from './ipc/pomodoro.ipc'
+import { registerSettingsIpcHandlers } from './ipc/settings.ipc'
+import { registerAIIpcHandlers } from './ipc/ai.ipc'
 
 // Keep a global reference so the window is not garbage collected
 let mainWindow: BrowserWindow | null = null
@@ -130,6 +132,8 @@ app.whenReady().then(() => {
   registerListIpcHandlers()
   registerHabitIpcHandlers()
   registerPomodoroIpcHandlers()
+  registerSettingsIpcHandlers()
+  registerAIIpcHandlers()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
