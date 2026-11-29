@@ -106,7 +106,7 @@ export type SmartListId =
   | 'high-priority'
   | 'completed'
 
-export type ActiveToolView = 'calendar' | 'habits' | 'pomodoro' | 'stats' | 'ai-planner' | null
+export type ActiveToolView = 'calendar' | 'habits' | 'pomodoro' | 'stats' | 'ai-planner' | 'settings' | null
 
 export interface CustomFilterConfig {
   priority?: Priority | 'any'
@@ -208,6 +208,20 @@ export interface AppSettings {
   defaultLLMProvider: LLMProvider
   minimizeToTray: boolean
   launchOnStartup: boolean
+}
+
+export interface UserPreferences {
+  accentColor: string
+  defaultSmartList: SmartListId
+  defaultView: ViewType
+  notificationsEnabled: boolean
+  soundEnabled: boolean
+}
+
+export interface ExportResult {
+  canceled: boolean
+  filePath?: string
+  count?: number
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -7,6 +7,14 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.5.0] - 2026-11-29
+
+### Added
+- **Settings Panel**: Dedicated Settings view in the IconRail with Appearance, General & Defaults, Notifications & Sound, Data & Backup, and About sections
+- **Custom Accent Themes**: 6 curated accent color presets (Blue, Indigo, Emerald, Amber, Rose, Teal) applied live via CSS custom properties and persisted across restarts
+- **Startup & Notification Preferences**: Configurable default startup list, default view mode (List/Kanban/Timeline), reminder notifications, and completion/timer sound toggles
+- **JSON & CSV Export**: One-click full SQLite database backup (`.json`) and spreadsheet-ready task export (`.csv`) via native Save dialog
+
 ## [0.4.2] - 2026-11-29
 
 ### Changed

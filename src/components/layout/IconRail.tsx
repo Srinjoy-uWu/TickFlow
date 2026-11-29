@@ -10,7 +10,6 @@ import {
   Moon,
   Settings,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
 
 interface IconRailProps {
@@ -107,9 +106,9 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
         </RailButton>
 
         <RailButton
-          label="Settings (Phase 5)"
-          isActive={false}
-          onClick={() => toast.info('Settings panel is coming in Phase 5')}
+          label="Settings"
+          isActive={activeToolView === 'settings'}
+          onClick={() => setActiveToolView('settings')}
         >
           <Settings size={18} />
         </RailButton>

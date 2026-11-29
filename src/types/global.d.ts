@@ -16,6 +16,8 @@ import type {
   ApiKeyStatus,
   AIChatMessage,
   LLMProvider,
+  UserPreferences,
+  ExportResult,
 } from './types'
 import type { GeneratedSchedule, TimeBlock } from '../lib/aiSchemas'
 
@@ -97,6 +99,10 @@ declare global {
           provider: LLMProvider,
           apiKey: string
         ) => Promise<{ configured: boolean; masked?: string }>
+        getPreferences: () => Promise<UserPreferences>
+        setPreferences: (patch: Partial<UserPreferences>) => Promise<UserPreferences>
+        getDbPath: () => Promise<string>
+        exportData: (format: 'json' | 'csv') => Promise<ExportResult>
       }
 
       ai: {

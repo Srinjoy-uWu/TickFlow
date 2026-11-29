@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Toaster } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
+import { getAccentPreset } from '@lib/exportUtils'
 import { TitleBar } from '@components/layout/TitleBar'
 import { IconRail } from '@components/layout/IconRail'
 import { Sidebar } from '@components/layout/Sidebar'
@@ -15,6 +16,7 @@ import { SmartFilterModal } from '@components/tasks/SmartFilterModal'
  */
 export default function App() {
   const theme = useUIStore((state) => state.theme)
+  const accentColor = useUIStore((state) => state.accentColor)
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
@@ -26,6 +28,31 @@ export default function App() {
       root.classList.remove('dark')
     }
   }, [theme])
+
+  useEffect(() => {
+    const preset = getAccentPreset(accentColor)
+    const root = document.documentElement
+    root.style.setProperty('--color-primary', preset.hex)
+    root.style.setProperty('--color-primary-hover', preset.hoverHex)
+    root.style.setProperty('--color-primary-light', preset.lightRgba)
+    root.style.setProperty('--color-due-today', preset.hex)
+  }, [accentColor])
+
+  useEffect(() => {
+    window.api.settings
+      .getPreferences()
+      .then((prefs) => {
+        const store = useUIStore.getState()
+        if (prefs.accentColor) store.setAccentColor(prefs.accentColor)
+        if (prefs.defaultSmartList) store.setDefaultSmartList(prefs.defaultSmartList)
+        if (prefs.defaultView) store.setDefaultView(prefs.defaultView)
+        store.setNotificationsEnabled(prefs.notificationsEnabled)
+        store.setSoundEnabled(prefs.soundEnabled)
+      })
+      .catch(() => {
+        // Ignore if preferences are not yet initialized
+      })
+  }, [])
 
   useEffect(() => {
     const handleOpenQuickAdd = () => {

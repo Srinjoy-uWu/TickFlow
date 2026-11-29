@@ -17,6 +17,8 @@ import type {
   ApiKeyStatus,
   AIChatMessage,
   LLMProvider,
+  UserPreferences,
+  ExportResult,
 } from '../../src/types'
 import type { GeneratedSchedule, TimeBlock } from '../../src/lib/aiSchemas'
 
@@ -158,7 +160,7 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('pomodoro:getSessions', days),
   },
 
-  // ── Settings & API Keys ────────────────────────────────────────────────────
+  // ── Settings, Preferences & Backup ─────────────────────────────────────────
   settings: {
     getApiKeyStatus: (): Promise<ApiKeyStatus> =>
       ipcRenderer.invoke('settings:getApiKeyStatus'),
@@ -168,6 +170,18 @@ contextBridge.exposeInMainWorld('api', {
       apiKey: string
     ): Promise<{ configured: boolean; masked?: string }> =>
       ipcRenderer.invoke('settings:setApiKey', provider, apiKey),
+
+    getPreferences: (): Promise<UserPreferences> =>
+      ipcRenderer.invoke('settings:getPreferences'),
+
+    setPreferences: (patch: Partial<UserPreferences>): Promise<UserPreferences> =>
+      ipcRenderer.invoke('settings:setPreferences', patch),
+
+    getDbPath: (): Promise<string> =>
+      ipcRenderer.invoke('settings:getDbPath'),
+
+    exportData: (format: 'json' | 'csv'): Promise<ExportResult> =>
+      ipcRenderer.invoke('settings:exportData', format),
   },
 
   // ── AI Planner ─────────────────────────────────────────────────────────────

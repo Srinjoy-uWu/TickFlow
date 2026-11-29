@@ -3,10 +3,42 @@ import type { ActiveToolView, SmartListId, Theme, ViewType } from '@/types'
 import type { TaskSortBy } from '@lib/taskUtils'
 
 const THEME_STORAGE_KEY = 'tickflow:theme'
+const ACCENT_STORAGE_KEY = 'tickflow:accent-color'
+const DEFAULT_SMART_LIST_KEY = 'tickflow:default-smart-list'
+const DEFAULT_VIEW_KEY = 'tickflow:default-view'
+const NOTIFICATIONS_KEY = 'tickflow:notifications'
+const SOUND_KEY = 'tickflow:sound'
 const SIDEBAR_WIDTH_KEY = 'tickflow:sidebar-width'
 const DEFAULT_SIDEBAR_WIDTH = 240
 const MIN_SIDEBAR_WIDTH = 180
 const MAX_SIDEBAR_WIDTH = 320
+
+function loadStoredString(key: string, fallback: string): string {
+  try {
+    return localStorage.getItem(key) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+function loadStoredBoolean(key: string, fallback: boolean): boolean {
+  try {
+    const val = localStorage.getItem(key)
+    if (val === 'true') return true
+    if (val === 'false') return false
+  } catch {
+    // Ignore storage access errors
+  }
+  return fallback
+}
+
+function saveStorage(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function loadStoredTheme(): Theme {
   try {
@@ -44,6 +76,11 @@ interface UIState {
   isFilterModalOpen: boolean
   sidebarWidth: number
   theme: Theme
+  accentColor: string
+  defaultSmartList: SmartListId
+  defaultView: ViewType
+  notificationsEnabled: boolean
+  soundEnabled: boolean
 
   setActiveSmartList: (id: SmartListId) => void
   setActiveList: (id: number, viewType?: ViewType) => void
@@ -59,22 +96,35 @@ interface UIState {
   setSidebarWidth: (width: number) => void
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
+  setAccentColor: (hex: string) => void
+  setDefaultSmartList: (id: SmartListId) => void
+  setDefaultView: (view: ViewType) => void
+  setNotificationsEnabled: (enabled: boolean) => void
+  setSoundEnabled: (enabled: boolean) => void
 }
 
+const initialSmartList = loadStoredString(DEFAULT_SMART_LIST_KEY, 'today') as SmartListId
+const initialView = loadStoredString(DEFAULT_VIEW_KEY, 'list') as ViewType
+
 export const useUIStore = create<UIState>((set) => ({
-  activeSmartListId: 'today',
+  activeSmartListId: initialSmartList,
   activeListId: null,
   activeTag: null,
   activeCustomFilterId: null,
   activeToolView: null,
   searchQuery: '',
   sortBy: 'default',
-  viewType: 'list',
+  viewType: initialView,
   selectedTaskId: null,
   isQuickAddOpen: false,
   isFilterModalOpen: false,
   sidebarWidth: loadStoredSidebarWidth(),
   theme: loadStoredTheme(),
+  accentColor: loadStoredString(ACCENT_STORAGE_KEY, '#4772FA'),
+  defaultSmartList: initialSmartList,
+  defaultView: initialView,
+  notificationsEnabled: loadStoredBoolean(NOTIFICATIONS_KEY, true),
+  soundEnabled: loadStoredBoolean(SOUND_KEY, true),
 
   setActiveSmartList: (id) =>
     set({
@@ -172,11 +222,32 @@ export const useUIStore = create<UIState>((set) => ({
   toggleTheme: () =>
     set((state) => {
       const next: Theme = state.theme === 'dark' ? 'light' : 'dark'
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, next)
-      } catch {
-        // Ignore storage errors
-      }
+      saveStorage(THEME_STORAGE_KEY, next)
       return { theme: next }
     }),
+
+  setAccentColor: (hex) => {
+    saveStorage(ACCENT_STORAGE_KEY, hex)
+    set({ accentColor: hex })
+  },
+
+  setDefaultSmartList: (id) => {
+    saveStorage(DEFAULT_SMART_LIST_KEY, id)
+    set({ defaultSmartList: id })
+  },
+
+  setDefaultView: (view) => {
+    saveStorage(DEFAULT_VIEW_KEY, view)
+    set({ defaultView: view })
+  },
+
+  setNotificationsEnabled: (enabled) => {
+    saveStorage(NOTIFICATIONS_KEY, String(enabled))
+    set({ notificationsEnabled: enabled })
+  },
+
+  setSoundEnabled: (enabled) => {
+    saveStorage(SOUND_KEY, String(enabled))
+    set({ soundEnabled: enabled })
+  },
 }))

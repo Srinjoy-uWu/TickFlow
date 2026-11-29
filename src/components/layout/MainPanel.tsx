@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpDown, BarChart2, Bot, Calendar, Columns3, Flame, GanttChart, List, Timer } from 'lucide-react'
+import { ArrowUpDown, BarChart2, Bot, Calendar, Columns3, Flame, GanttChart, List, Settings, Timer } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
 import { TaskList as TaskListView } from '@components/tasks/TaskList'
 import { QuickAddBar } from '@components/tasks/QuickAddBar'
@@ -9,6 +9,7 @@ import { HabitsView } from '@components/habits/HabitsView'
 import { PomodoroView } from '@components/pomodoro/PomodoroView'
 import { StatsPage } from '@components/stats/StatsPage'
 import { AIPlannerView } from '@components/ai-planner/AIPlannerView'
+import { SettingsView } from '@components/settings/SettingsView'
 import type { TaskSortBy } from '@lib/taskUtils'
 import type { TaskList, ViewType } from '@/types'
 
@@ -138,6 +139,20 @@ export function MainPanel() {
           </h1>
         </div>
         <AIPlannerView />
+      </main>
+    )
+  }
+
+  if (activeToolView === 'settings') {
+    return (
+      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
+        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
+          <Settings size={20} className="text-[var(--color-primary)]" />
+          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
+            Settings
+          </h1>
+        </div>
+        <SettingsView />
       </main>
     )
   }
