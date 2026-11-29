@@ -5,12 +5,13 @@ import { registerTaskIpcHandlers } from './ipc/tasks.ipc'
 import { registerListIpcHandlers } from './ipc/lists.ipc'
 import { registerHabitIpcHandlers } from './ipc/habits.ipc'
 import { registerPomodoroIpcHandlers } from './ipc/pomodoro.ipc'
-import { registerSettingsIpcHandlers } from './ipc/settings.ipc'
+import { registerSettingsIpcHandlers, getStoredPreferences } from './ipc/settings.ipc'
 import { registerAIIpcHandlers } from './ipc/ai.ipc'
 
 // Keep a global reference so the window is not garbage collected
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+let isQuitting = false
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
@@ -20,7 +21,7 @@ function createMainWindow() {
     minHeight: 600,
     frame: false,          // Custom title bar
     titleBarStyle: 'hidden',
-    backgroundColor: '#F5F6F8',
+    backgroundColor: '#191919',
     show: false,           // Show once ready to avoid white flash
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -50,7 +51,8 @@ function createMainWindow() {
 
   // Handle the close button according to the "minimise to tray" setting
   mainWindow.on('close', (event) => {
-    if (tray && mainWindow) {
+    const prefs = getStoredPreferences()
+    if (!isQuitting && tray && mainWindow && prefs.minimizeToTray) {
       event.preventDefault()
       mainWindow.hide()
     }
@@ -58,7 +60,9 @@ function createMainWindow() {
 }
 
 function createTray() {
-  const iconPath = join(__dirname, '../../resources/tray-icon.png')
+  const pngPath = join(__dirname, '../../resources/tray-icon.png')
+  const icoPath = join(__dirname, '../../resources/icon.ico')
+  const iconPath = existsSync(pngPath) ? pngPath : icoPath
   if (!existsSync(iconPath)) return
 
   tray = new Tray(iconPath)
@@ -66,20 +70,25 @@ function createTray() {
   const contextMenu = Menu.buildFromTemplate([
     {
       label: 'Open TickFlow',
-      click: () => mainWindow?.show(),
+      click: () => {
+        mainWindow?.show()
+        mainWindow?.focus()
+      },
     },
     {
       label: 'Quick Add Task',
-      accelerator: 'Ctrl+N',
+      accelerator: 'Ctrl+Shift+N',
       click: () => {
         mainWindow?.show()
+        mainWindow?.focus()
         mainWindow?.webContents.send('open-quick-add')
       },
     },
     { type: 'separator' },
     {
-      label: 'Quit',
+      label: 'Quit TickFlow',
       click: () => {
+        isQuitting = true
         tray?.destroy()
         app.quit()
       },
@@ -147,6 +156,10 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+app.on('before-quit', () => {
+  isQuitting = true
 })
 
 app.on('will-quit', () => {

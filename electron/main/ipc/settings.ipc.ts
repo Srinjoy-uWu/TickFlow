@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, dialog, ipcMain, safeStorage } from 'electron'
+import { app, dialog, ipcMain, safeStorage, shell } from 'electron'
 import { eq } from 'drizzle-orm'
 import { db } from '../db'
 import {
@@ -13,6 +13,7 @@ import {
   tasks,
 } from '../db/schema'
 import { tasksToCsv } from '../../../src/lib/exportUtils'
+import { isNewerVersion, type UpdateCheckResult } from '../../../src/lib/updateUtils'
 import type {
   ApiKeyStatus,
   ExportResult,
@@ -22,6 +23,8 @@ import type {
 
 const KEY_PREFIX = 'apikey:'
 const PREFS_KEY = 'prefs:app'
+const GITHUB_RELEASES_API = 'https://api.github.com/repos/Srinjoy-uWu/TickFlow/releases/latest'
+const GITHUB_RELEASES_PAGE = 'https://github.com/Srinjoy-uWu/TickFlow/releases'
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   accentColor: '#4772FA',
@@ -29,6 +32,19 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   defaultView: 'list',
   notificationsEnabled: true,
   soundEnabled: true,
+  minimizeToTray: true,
+  launchOnStartup: false,
+}
+
+export function getStoredPreferences(): UserPreferences {
+  const row = db.select().from(settings).where(eq(settings.key, PREFS_KEY)).get()
+  if (!row) return DEFAULT_PREFERENCES
+  try {
+    const parsed = JSON.parse(row.value) as Partial<UserPreferences>
+    return { ...DEFAULT_PREFERENCES, ...parsed }
+  } catch {
+    return DEFAULT_PREFERENCES
+  }
 }
 
 function settingKeyFor(provider: LLMProvider): string {
@@ -123,28 +139,14 @@ export function registerSettingsIpcHandlers() {
   )
 
   ipcMain.handle('settings:getPreferences', (): UserPreferences => {
-    const row = db.select().from(settings).where(eq(settings.key, PREFS_KEY)).get()
-    if (!row) return DEFAULT_PREFERENCES
-    try {
-      const parsed = JSON.parse(row.value) as Partial<UserPreferences>
-      return { ...DEFAULT_PREFERENCES, ...parsed }
-    } catch {
-      return DEFAULT_PREFERENCES
-    }
+    return getStoredPreferences()
   })
 
   ipcMain.handle(
     'settings:setPreferences',
     (_event, patch: Partial<UserPreferences>): UserPreferences => {
+      const current = getStoredPreferences()
       const row = db.select().from(settings).where(eq(settings.key, PREFS_KEY)).get()
-      let current = DEFAULT_PREFERENCES
-      if (row) {
-        try {
-          current = { ...DEFAULT_PREFERENCES, ...JSON.parse(row.value) }
-        } catch {
-          current = DEFAULT_PREFERENCES
-        }
-      }
 
       const next: UserPreferences = { ...current, ...patch }
       const serialized = JSON.stringify(next)
@@ -159,6 +161,10 @@ export function registerSettingsIpcHandlers() {
         db.insert(settings)
           .values({ key: PREFS_KEY, value: serialized, updatedAt: timestamp })
           .run()
+      }
+
+      if (typeof patch.launchOnStartup === 'boolean' && app.isPackaged) {
+        app.setLoginItemSettings({ openAtLogin: patch.launchOnStartup })
       }
 
       return next
@@ -220,4 +226,45 @@ export function registerSettingsIpcHandlers() {
       return { canceled: false, filePath, count: allTasks.length }
     }
   )
+
+  ipcMain.handle('settings:checkForUpdates', async (): Promise<UpdateCheckResult> => {
+    const currentVersion = app.getVersion()
+    try {
+      const response = await fetch(GITHUB_RELEASES_API, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': `TickFlow/${currentVersion}`,
+        },
+      })
+      if (!response.ok) {
+        throw new Error(`GitHub API ${response.status}`)
+      }
+      const data = (await response.json()) as {
+        tag_name?: string
+        html_url?: string
+        body?: string
+      }
+      const latestVersion = (data.tag_name ?? currentVersion).replace(/^v/i, '')
+      return {
+        currentVersion,
+        latestVersion,
+        updateAvailable: isNewerVersion(currentVersion, latestVersion),
+        releaseUrl: data.html_url ?? GITHUB_RELEASES_PAGE,
+        releaseNotes: data.body?.slice(0, 400),
+      }
+    } catch {
+      return {
+        currentVersion,
+        latestVersion: currentVersion,
+        updateAvailable: false,
+        releaseUrl: GITHUB_RELEASES_PAGE,
+      }
+    }
+  })
+
+  ipcMain.handle('settings:openExternal', async (_event, url: string) => {
+    if (url.startsWith('https://')) {
+      await shell.openExternal(url)
+    }
+  })
 }

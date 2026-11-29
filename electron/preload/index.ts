@@ -21,6 +21,7 @@ import type {
   ExportResult,
 } from '../../src/types'
 import type { GeneratedSchedule, TimeBlock } from '../../src/lib/aiSchemas'
+import type { UpdateCheckResult } from '../../src/lib/updateUtils'
 
 /**
  * The context bridge is the ONLY communication channel between the renderer
@@ -182,6 +183,12 @@ contextBridge.exposeInMainWorld('api', {
 
     exportData: (format: 'json' | 'csv'): Promise<ExportResult> =>
       ipcRenderer.invoke('settings:exportData', format),
+
+    checkForUpdates: (): Promise<UpdateCheckResult> =>
+      ipcRenderer.invoke('settings:checkForUpdates'),
+
+    openExternal: (url: string): Promise<void> =>
+      ipcRenderer.invoke('settings:openExternal', url),
   },
 
   // ── AI Planner ─────────────────────────────────────────────────────────────

@@ -20,6 +20,7 @@ import type {
   ExportResult,
 } from './types'
 import type { GeneratedSchedule, TimeBlock } from '../lib/aiSchemas'
+import type { UpdateCheckResult } from '../lib/updateUtils'
 
 /**
  * Extends the global Window interface with the TickFlow API bridge.
@@ -103,6 +104,8 @@ declare global {
         setPreferences: (patch: Partial<UserPreferences>) => Promise<UserPreferences>
         getDbPath: () => Promise<string>
         exportData: (format: 'json' | 'csv') => Promise<ExportResult>
+        checkForUpdates: () => Promise<UpdateCheckResult>
+        openExternal: (url: string) => Promise<void>
       }
 
       ai: {

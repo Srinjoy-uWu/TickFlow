@@ -7,6 +7,13 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.6.0] - 2026-11-30
+
+### Added
+- **System Tray & Window Controls**: Minimize-to-tray on close toggle, Windows startup toggle (`launchOnStartup`), tray icon fallback to `icon.ico`, and dark `#191919` launch background to prevent white flash
+- **Global & In-App Keyboard Shortcuts**: `Ctrl+K` / `Ctrl+/` (search), `Ctrl+Shift+P` (Pomodoro Focus), `Ctrl+,` (Settings), `Ctrl+1–4` (Inbox / Today / Tomorrow / Next 7 Days), plus a Keyboard Shortcuts reference card in Settings
+- **Release Update Checker**: One-click **Check for Updates** in Settings querying GitHub Releases with semver comparison and direct download link
+
 ## [0.5.0] - 2026-11-29
 
 ### Added

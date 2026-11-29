@@ -8,6 +8,8 @@ const DEFAULT_SMART_LIST_KEY = 'tickflow:default-smart-list'
 const DEFAULT_VIEW_KEY = 'tickflow:default-view'
 const NOTIFICATIONS_KEY = 'tickflow:notifications'
 const SOUND_KEY = 'tickflow:sound'
+const MINIMIZE_TO_TRAY_KEY = 'tickflow:minimize-to-tray'
+const LAUNCH_ON_STARTUP_KEY = 'tickflow:launch-on-startup'
 const SIDEBAR_WIDTH_KEY = 'tickflow:sidebar-width'
 const DEFAULT_SIDEBAR_WIDTH = 240
 const MIN_SIDEBAR_WIDTH = 180
@@ -81,6 +83,8 @@ interface UIState {
   defaultView: ViewType
   notificationsEnabled: boolean
   soundEnabled: boolean
+  minimizeToTray: boolean
+  launchOnStartup: boolean
 
   setActiveSmartList: (id: SmartListId) => void
   setActiveList: (id: number, viewType?: ViewType) => void
@@ -101,6 +105,8 @@ interface UIState {
   setDefaultView: (view: ViewType) => void
   setNotificationsEnabled: (enabled: boolean) => void
   setSoundEnabled: (enabled: boolean) => void
+  setMinimizeToTray: (enabled: boolean) => void
+  setLaunchOnStartup: (enabled: boolean) => void
 }
 
 const initialSmartList = loadStoredString(DEFAULT_SMART_LIST_KEY, 'today') as SmartListId
@@ -125,6 +131,8 @@ export const useUIStore = create<UIState>((set) => ({
   defaultView: initialView,
   notificationsEnabled: loadStoredBoolean(NOTIFICATIONS_KEY, true),
   soundEnabled: loadStoredBoolean(SOUND_KEY, true),
+  minimizeToTray: loadStoredBoolean(MINIMIZE_TO_TRAY_KEY, true),
+  launchOnStartup: loadStoredBoolean(LAUNCH_ON_STARTUP_KEY, false),
 
   setActiveSmartList: (id) =>
     set({
@@ -249,5 +257,15 @@ export const useUIStore = create<UIState>((set) => ({
   setSoundEnabled: (enabled) => {
     saveStorage(SOUND_KEY, String(enabled))
     set({ soundEnabled: enabled })
+  },
+
+  setMinimizeToTray: (enabled) => {
+    saveStorage(MINIMIZE_TO_TRAY_KEY, String(enabled))
+    set({ minimizeToTray: enabled })
+  },
+
+  setLaunchOnStartup: (enabled) => {
+    saveStorage(LAUNCH_ON_STARTUP_KEY, String(enabled))
+    set({ launchOnStartup: enabled })
   },
 }))

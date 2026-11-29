@@ -11,10 +11,16 @@ import {
   Palette,
   LayoutGrid,
   Info,
+  Monitor,
+  Power,
+  Keyboard,
+  RefreshCw,
+  ExternalLink,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
 import { ACCENT_PRESETS } from '@lib/exportUtils'
+import type { UpdateCheckResult } from '@lib/updateUtils'
 import type { SmartListId, UserPreferences, ViewType } from '@/types'
 
 const STARTUP_LIST_OPTIONS: { value: SmartListId; label: string }[] = [
@@ -47,10 +53,16 @@ export function SettingsView() {
     setNotificationsEnabled,
     soundEnabled,
     setSoundEnabled,
+    minimizeToTray,
+    setMinimizeToTray,
+    launchOnStartup,
+    setLaunchOnStartup,
   } = useUIStore()
 
   const [dbPath, setDbPath] = useState<string>('%APPDATA%\\TickFlow\\tickflow.db')
   const [exportingFormat, setExportingFormat] = useState<'json' | 'csv' | null>(null)
+  const [checkingUpdate, setCheckingUpdate] = useState(false)
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null)
 
   useEffect(() => {
     window.api.settings
@@ -92,6 +104,35 @@ export function SettingsView() {
     const next = !soundEnabled
     setSoundEnabled(next)
     persistPref({ soundEnabled: next })
+  }
+
+  const handleToggleMinimizeToTray = () => {
+    const next = !minimizeToTray
+    setMinimizeToTray(next)
+    persistPref({ minimizeToTray: next })
+  }
+
+  const handleToggleLaunchOnStartup = () => {
+    const next = !launchOnStartup
+    setLaunchOnStartup(next)
+    persistPref({ launchOnStartup: next })
+  }
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true)
+    try {
+      const result = await window.api.settings.checkForUpdates()
+      setUpdateResult(result)
+      if (result.updateAvailable) {
+        toast.info(`TickFlow v${result.latestVersion} is available!`)
+      } else {
+        toast.success(`You're on the latest version (v${result.currentVersion})`)
+      }
+    } catch {
+      toast.error('Unable to check for updates right now')
+    } finally {
+      setCheckingUpdate(false)
+    }
   }
 
   const handleExport = async (format: 'json' | 'csv') => {
@@ -301,18 +342,97 @@ export function SettingsView() {
           </div>
         </SettingsSection>
 
-        {/* ── About ───────────────────────────────────────────────────────── */}
+        {/* ── Window & System Tray ────────────────────────────────────────── */}
+        <SettingsSection
+          icon={<Monitor size={15} className="text-[var(--color-primary)]" />}
+          title="Window & System Tray"
+          description="Control background tray behavior and Windows startup"
+        >
+          <div className="space-y-3">
+            <ToggleRow
+              icon={<Monitor size={14} />}
+              label="Minimize to System Tray on Close"
+              description="Keep TickFlow running in the tray for instant global Quick-Add (Ctrl+Shift+N)"
+              enabled={minimizeToTray}
+              onToggle={handleToggleMinimizeToTray}
+            />
+            <div className="border-t border-[var(--color-border)]" />
+            <ToggleRow
+              icon={<Power size={14} />}
+              label="Launch on Windows Startup"
+              description="Automatically start TickFlow when you sign in to Windows"
+              enabled={launchOnStartup}
+              onToggle={handleToggleLaunchOnStartup}
+            />
+          </div>
+        </SettingsSection>
+
+        {/* ── Keyboard Shortcuts ──────────────────────────────────────────── */}
+        <SettingsSection
+          icon={<Keyboard size={15} className="text-[var(--color-primary)]" />}
+          title="Keyboard Shortcuts"
+          description="Navigate and capture tasks without leaving the keyboard"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+            <ShortcutRow keys="Ctrl + N" action="Focus Quick-Add bar" />
+            <ShortcutRow keys="Ctrl + Shift + N" action="Global Quick-Add modal" />
+            <ShortcutRow keys="Ctrl + K  /  Ctrl + /" action="Search tasks" />
+            <ShortcutRow keys="Ctrl + Shift + P" action="Open Pomodoro Focus" />
+            <ShortcutRow keys="Ctrl + 1 – 4" action="Inbox / Today / Tomorrow / Next 7" />
+            <ShortcutRow keys="Ctrl + ," action="Open Settings" />
+          </div>
+        </SettingsSection>
+
+        {/* ── About & Updates ─────────────────────────────────────────────── */}
         <SettingsSection
           icon={<Info size={15} className="text-[var(--color-primary)]" />}
           title="About TickFlow"
           description="Local-first open-source productivity suite"
         >
-          <div className="flex items-center justify-between text-[12.5px] text-[var(--color-text-secondary)]">
-            <span>Version 0.5.0 · MIT License</span>
-            <span>All data stored offline in SQLite</span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-[12.5px] text-[var(--color-text-secondary)]">
+              <p className="text-[var(--color-text-primary)] font-medium">
+                TickFlow v0.6.0 · MIT License
+              </p>
+              <p className="mt-0.5">All data stored offline in local SQLite</p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {updateResult?.updateAvailable ? (
+                <button
+                  type="button"
+                  onClick={() => window.api.settings.openExternal(updateResult.releaseUrl)}
+                  className="icon-touch inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-medium bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]"
+                >
+                  <ExternalLink size={13} />
+                  Download v{updateResult.latestVersion}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={checkingUpdate}
+                  onClick={handleCheckUpdates}
+                  className="icon-touch inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-medium border border-[var(--color-border)] bg-[var(--color-bg-app)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] disabled:opacity-50"
+                >
+                  <RefreshCw size={13} className={checkingUpdate ? 'animate-spin' : ''} />
+                  {checkingUpdate ? 'Checking…' : 'Check for Updates'}
+                </button>
+              )}
+            </div>
           </div>
         </SettingsSection>
       </div>
+    </div>
+  )
+}
+
+function ShortcutRow({ keys, action }: { keys: string; action: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--color-bg-app)] border border-[var(--color-border)] px-2.5 py-1.5">
+      <span className="text-[var(--color-text-secondary)] truncate">{action}</span>
+      <kbd className="shrink-0 px-1.5 py-0.5 rounded bg-[var(--color-bg-surface)] border border-[var(--color-border)] text-[11px] font-mono text-[var(--color-text-primary)]">
+        {keys}
+      </kbd>
     </div>
   )
 }

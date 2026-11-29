@@ -48,6 +48,8 @@ export default function App() {
         if (prefs.defaultView) store.setDefaultView(prefs.defaultView)
         store.setNotificationsEnabled(prefs.notificationsEnabled)
         store.setSoundEnabled(prefs.soundEnabled)
+        store.setMinimizeToTray(prefs.minimizeToTray)
+        store.setLaunchOnStartup(prefs.launchOnStartup)
       })
       .catch(() => {
         // Ignore if preferences are not yet initialized
@@ -68,6 +70,47 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey
+
+      if (mod && e.key === '/') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        return
+      }
+
+      if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        return
+      }
+
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        useUIStore.getState().setActiveToolView('pomodoro')
+        return
+      }
+
+      if (mod && e.key === ',') {
+        e.preventDefault()
+        useUIStore.getState().setActiveToolView('settings')
+        return
+      }
+
+      if (mod && !e.shiftKey && !e.altKey) {
+        const smartMap: Record<string, 'inbox' | 'today' | 'tomorrow' | 'next7days'> = {
+          '1': 'inbox',
+          '2': 'today',
+          '3': 'tomorrow',
+          '4': 'next7days',
+        }
+        const target = smartMap[e.key]
+        if (target) {
+          e.preventDefault()
+          useUIStore.getState().setActiveSmartList(target)
+          return
+        }
+      }
+
       if (e.key !== 'Escape') return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return

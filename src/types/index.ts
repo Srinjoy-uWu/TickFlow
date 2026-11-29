@@ -216,6 +216,8 @@ export interface UserPreferences {
   defaultView: ViewType
   notificationsEnabled: boolean
   soundEnabled: boolean
+  minimizeToTray: boolean
+  launchOnStartup: boolean
 }
 
 export interface ExportResult {
