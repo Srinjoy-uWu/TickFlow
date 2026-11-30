@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Toaster } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
 import { getAccentPreset } from '@lib/exportUtils'
@@ -15,6 +16,7 @@ import { SmartFilterModal } from '@components/tasks/SmartFilterModal'
  *   IconRail (48px) | Sidebar (240px) | MainPanel (flex) | RightPanel (380px)
  */
 export default function App() {
+  const queryClient = useQueryClient()
   const theme = useUIStore((state) => state.theme)
   const accentColor = useUIStore((state) => state.accentColor)
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
@@ -60,13 +62,19 @@ export default function App() {
     const handleOpenQuickAdd = () => {
       useUIStore.getState().setQuickAddOpen(true)
     }
+    const handleTasksUpdated = () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      queryClient.invalidateQueries({ queryKey: ['lists'] })
+    }
 
     window.api.on('open-quick-add', handleOpenQuickAdd)
+    window.api.on('tasks-updated', handleTasksUpdated)
 
     return () => {
       window.api.off('open-quick-add', handleOpenQuickAdd)
+      window.api.off('tasks-updated', handleTasksUpdated)
     }
-  }, [])
+  }, [queryClient])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

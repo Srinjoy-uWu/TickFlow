@@ -1,7 +1,10 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { getAccentPreset } from '@lib/exportUtils'
 import App from './App'
+import { PomodoroMiniWidget } from '@components/widgets/PomodoroMiniWidget'
+import { TasksDesktopWidget } from '@components/widgets/TasksDesktopWidget'
 import './styles/global.css'
 
 const queryClient = new QueryClient({
@@ -14,10 +17,42 @@ const queryClient = new QueryClient({
   },
 })
 
+function applyStoredThemeForWidget() {
+  try {
+    const theme = localStorage.getItem('tickflow:theme') ?? 'dark'
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+    }
+    const accent = localStorage.getItem('tickflow:accent-color') ?? '#4772FA'
+    const preset = getAccentPreset(accent)
+    document.documentElement.style.setProperty('--color-primary', preset.hex)
+    document.documentElement.style.setProperty('--color-primary-hover', preset.hoverHex)
+    document.documentElement.style.setProperty('--color-primary-light', preset.lightRgba)
+  } catch {
+    document.documentElement.classList.add('dark')
+  }
+}
+
+const hash = window.location.hash
+const isPomodoroWidget = hash === '#/widget/pomodoro'
+const isTasksWidget = hash === '#/widget/tasks'
+
+if (isPomodoroWidget || isTasksWidget) {
+  applyStoredThemeForWidget()
+}
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      {isPomodoroWidget ? (
+        <PomodoroMiniWidget />
+      ) : isTasksWidget ? (
+        <TasksDesktopWidget />
+      ) : (
+        <App />
+      )}
     </QueryClientProvider>
   </React.StrictMode>
 )

@@ -9,6 +9,7 @@ import {
   Sun,
   Moon,
   Settings,
+  PictureInPicture2,
 } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
 
@@ -87,8 +88,16 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
         </RailButton>
       </div>
 
-      {/* Bottom: AI Planner + Theme + Settings */}
+      {/* Bottom: Desktop Widget + AI Planner + Theme + Settings */}
       <div className="flex flex-col items-center gap-2">
+        <RailButton
+          label="Desktop Tasks Widget"
+          isActive={false}
+          onClick={() => window.api.widgets.openTasks()}
+        >
+          <PictureInPicture2 size={18} />
+        </RailButton>
+
         <RailButton
           label="AI Planner"
           isActive={activeToolView === 'ai-planner'}

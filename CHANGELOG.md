@@ -7,6 +7,17 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.7.0] - 2026-11-30
+
+### Added
+- **Floating Pomodoro Mini-Widget**: Compact always-on-top timer window (`280×126`) with Play/Pause, Reset, Focus/Break switch, and one-click launch from Pomodoro view or System Tray
+- **Desktop Tasks Widget**: Glanceable Today/Inbox floating widget (`320×420`) with Pin-on-Top toggle, inline quick-add, and real-time sync with the main window
+- **Right-Click Context Menu**: Quick task actions (Complete, Schedule Today/Tomorrow, Priority picker, Delete) directly from any task row
+- **Undo Delete Toast**: Instant one-click Undo restoration when deleting a task
+
+### Changed
+- **Simplified Quick-Add Bar**: Calm single-surface `h-10` input bar with inline NLP token pills on the right and zero layout shift or nested boxes
+
 ## [0.6.0] - 2026-11-30
 
 ### Added

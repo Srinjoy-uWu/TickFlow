@@ -11,19 +11,15 @@ interface QuickAddBarProps {
 }
 
 /**
- * TickTick-style Quick-Add bar — always visible at top of list.
+ * TickTick-style Quick-Add bar — single calm surface, no nested boxes.
  *
- * UX behaviour:
- * - Resting state: a clean "+ Add task" placeholder row
- * - Focused state: expands with a subtle border highlight + action chips row
  * - Type anywhere in a task-list view → auto-focuses this input
+ * - NLP-detected tokens (date, priority, list, #tag) appear inline on the right
  * - Enter → save task (Shift+Enter → save + open detail panel)
  * - Escape → clear & blur
- * - Shows NLP-parsed tokens (date/priority/tag) as dismissible chips inline
  */
 export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
   const [inputValue, setInputValue] = useState('')
-  const [isFocused, setIsFocused] = useState(false)
   const [parsed, setParsed] = useState<ParsedTaskInput | null>(null)
   const internalRef = useRef<HTMLInputElement>(null)
   const inputRef = externalRef ?? internalRef
@@ -134,63 +130,56 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
 
   if (activeSmartListId === 'completed' || searchQuery.trim().length > 0) return null
 
-  const hasTokens = parsed && (parsed.dueDate || parsed.priority !== 'none' || parsed.tags.length > 0 || parsed.listName)
+  const hasTokens =
+    parsed &&
+    (parsed.dueDate || parsed.priority !== 'none' || parsed.tags.length > 0 || parsed.listName)
 
   return (
     <div className="px-4 pb-2 pt-1 shrink-0">
       <div
-        className={`quick-add-box rounded-xl border cursor-text ${
-          isFocused
-            ? 'border-[var(--color-primary)]/60 bg-[var(--color-bg-surface)]'
-            : 'border-transparent bg-[var(--color-bg-input)] hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]'
-        }`}
         onClick={() => inputRef.current?.focus()}
+        className="
+          flex items-center gap-2.5 px-3.5 h-10 rounded-lg cursor-text
+          bg-[var(--color-bg-input)]
+          border border-transparent
+          hover:border-[var(--color-border)]
+          focus-within:border-[var(--color-primary)]/50
+          transition-colors duration-150
+        "
       >
-        {/* ── Main input row ──────────────────────────────────────── */}
-        <div className="flex items-center gap-2.5 px-3.5 py-2.5">
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); handleSubmit() }}
-            aria-label="Add task"
-            className={`icon-touch shrink-0 w-[22px] h-[22px] rounded-full flex items-center justify-center transition-colors ${
-              inputValue.trim()
-                ? 'bg-[var(--color-primary)] text-white'
-                : 'bg-[var(--color-primary-light)] text-[var(--color-primary)]'
-            }`}
-          >
-            <Plus size={13} strokeWidth={2.5} />
-          </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            handleSubmit()
+          }}
+          aria-label="Add task"
+          className={`shrink-0 flex items-center justify-center transition-colors ${
+            inputValue.trim()
+              ? 'text-[var(--color-primary)]'
+              : 'text-[var(--color-text-secondary)]'
+          }`}
+        >
+          <Plus size={16} strokeWidth={2} />
+        </button>
 
-          <input
-            ref={inputRef}
-            type="text"
-            value={inputValue}
-            onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            placeholder="Add task… (Enter to save · Shift+Enter for details)"
-            className="flex-1 bg-transparent border-none outline-none text-[13.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]"
-          />
+        <input
+          ref={inputRef}
+          type="text"
+          value={inputValue}
+          onChange={handleInputChange}
+          onKeyDown={handleKeyDown}
+          placeholder="Add task"
+          className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]"
+        />
 
-          {inputValue && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); reset(); inputRef.current?.blur() }}
-              aria-label="Clear"
-              className="icon-touch shrink-0 p-1 rounded-md text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-            >
-              <X size={13} />
-            </button>
-          )}
-        </div>
-
-        {/* ── NLP token chips — only when focused & tokens detected ── */}
-        {isFocused && hasTokens && (
-          <div className="flex items-center gap-1.5 px-3.5 pb-2.5 flex-wrap animate-fade-scale">
+        {/* Inline NLP token pills — compact on the right, never expands height */}
+        {hasTokens && (
+          <div className="hidden sm:flex items-center gap-1 shrink-0">
             {parsed!.dueDate && (
               <TokenChip icon={<Calendar size={10} />}>
-                {parsed!.dueDate}{parsed!.dueTime ? ` ${parsed!.dueTime}` : ''}
+                {parsed!.dueDate}
+                {parsed!.dueTime ? ` ${parsed!.dueTime}` : ''}
               </TokenChip>
             )}
             {parsed!.priority !== 'none' && PRIORITY_CHIPS[parsed!.priority] && (
@@ -203,7 +192,7 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
                 {parsed!.listName}
               </TokenChip>
             )}
-            {parsed!.tags.map((tag) => (
+            {parsed!.tags.slice(0, 2).map((tag) => (
               <TokenChip key={tag} icon={<Hash size={10} />}>
                 {tag}
               </TokenChip>
@@ -211,13 +200,19 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
           </div>
         )}
 
-        {/* ── Hint row — only when focused and no tokens yet ──────── */}
-        {isFocused && !hasTokens && (
-          <div className="px-3.5 pb-2 animate-fade-scale">
-            <p className="text-[11px] text-[var(--color-text-secondary)]">
-              Tip: "Review slides tomorrow 9am #work !high" — NLP auto-fills date, time, tag & priority
-            </p>
-          </div>
+        {inputValue && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              reset()
+              inputRef.current?.blur()
+            }}
+            aria-label="Clear"
+            className="shrink-0 p-0.5 rounded text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+          >
+            <X size={14} />
+          </button>
         )}
       </div>
     </div>

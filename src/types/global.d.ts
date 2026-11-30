@@ -36,6 +36,15 @@ declare global {
         close: () => void
       }
 
+      widgets: {
+        openPomodoro: () => Promise<void>
+        openTasks: () => Promise<void>
+        closeCurrent: () => void
+        setAlwaysOnTop: (pinned: boolean) => Promise<boolean>
+        focusMain: () => void
+        notifyTasksChanged: () => void
+      }
+
       tasks: {
         getById: (taskId: number) => Promise<Task | null>
         search: (query: string) => Promise<Task[]>

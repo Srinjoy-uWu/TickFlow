@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Pause, RotateCcw, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { Play, Pause, RotateCcw, SkipForward, Volume2, VolumeX, PictureInPicture2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import type { PomodoroSession, Task } from '@/types'
@@ -171,21 +171,33 @@ export function PomodoroView() {
 
   return (
     <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col items-center">
-      {/* Mode selector */}
-      <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--color-bg-app)] border border-[var(--color-border)] mb-8">
-        {(Object.keys(MODE_CONFIG) as TimerMode[]).map((key) => (
-          <button
-            key={key}
-            onClick={() => switchMode(key)}
-            className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-              mode === key
-                ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)] shadow-sm'
-                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-            }`}
-          >
-            {MODE_CONFIG[key].label}
-          </button>
-        ))}
+      {/* Mode selector + Floating Mini Widget button */}
+      <div className="flex items-center gap-3 mb-8 flex-wrap justify-center">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--color-bg-app)] border border-[var(--color-border)]">
+          {(Object.keys(MODE_CONFIG) as TimerMode[]).map((key) => (
+            <button
+              key={key}
+              onClick={() => switchMode(key)}
+              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
+                mode === key
+                  ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)]'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+              }`}
+            >
+              {MODE_CONFIG[key].label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => window.api.widgets.openPomodoro()}
+          title="Pop out floating mini timer"
+          className="icon-touch inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-app)] text-[12.5px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
+        >
+          <PictureInPicture2 size={14} />
+          <span>Mini Widget</span>
+        </button>
       </div>
 
       {/* Circular SVG countdown */}

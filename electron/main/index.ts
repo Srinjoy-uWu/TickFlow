@@ -10,8 +10,24 @@ import { registerAIIpcHandlers } from './ipc/ai.ipc'
 
 // Keep a global reference so the window is not garbage collected
 let mainWindow: BrowserWindow | null = null
+let pomodoroWidgetWindow: BrowserWindow | null = null
+let tasksWidgetWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let isQuitting = false
+
+function loadRendererRoute(win: BrowserWindow, hashRoute?: string) {
+  if (process.env.VITE_DEV_SERVER_URL) {
+    const url = hashRoute
+      ? `${process.env.VITE_DEV_SERVER_URL}#/${hashRoute}`
+      : process.env.VITE_DEV_SERVER_URL
+    win.loadURL(url)
+  } else {
+    win.loadFile(
+      join(__dirname, '../../dist/index.html'),
+      hashRoute ? { hash: hashRoute } : undefined
+    )
+  }
+}
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
@@ -43,11 +59,7 @@ function createMainWindow() {
   })
 
   // Load the app
-  if (process.env.VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL)
-  } else {
-    mainWindow.loadFile(join(__dirname, '../../dist/index.html'))
-  }
+  loadRendererRoute(mainWindow)
 
   // Handle the close button according to the "minimise to tray" setting
   mainWindow.on('close', (event) => {
@@ -84,6 +96,14 @@ function createTray() {
         mainWindow?.webContents.send('open-quick-add')
       },
     },
+    {
+      label: 'Pomodoro Mini Widget',
+      click: () => openPomodoroWidget(),
+    },
+    {
+      label: 'Desktop Tasks Widget',
+      click: () => openTasksWidget(),
+    },
     { type: 'separator' },
     {
       label: 'Quit TickFlow',
@@ -112,8 +132,79 @@ function registerGlobalShortcuts() {
   })
 }
 
+function openPomodoroWidget() {
+  if (pomodoroWidgetWindow && !pomodoroWidgetWindow.isDestroyed()) {
+    pomodoroWidgetWindow.show()
+    pomodoroWidgetWindow.focus()
+    return
+  }
+
+  pomodoroWidgetWindow = new BrowserWindow({
+    width: 280,
+    height: 126,
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    backgroundColor: '#1E1E1E',
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  })
+
+  pomodoroWidgetWindow.once('ready-to-show', () => {
+    pomodoroWidgetWindow?.show()
+  })
+
+  pomodoroWidgetWindow.on('closed', () => {
+    pomodoroWidgetWindow = null
+  })
+
+  loadRendererRoute(pomodoroWidgetWindow, 'widget/pomodoro')
+}
+
+function openTasksWidget() {
+  if (tasksWidgetWindow && !tasksWidgetWindow.isDestroyed()) {
+    tasksWidgetWindow.show()
+    tasksWidgetWindow.focus()
+    return
+  }
+
+  tasksWidgetWindow = new BrowserWindow({
+    width: 320,
+    height: 420,
+    minWidth: 260,
+    minHeight: 280,
+    frame: false,
+    alwaysOnTop: false,
+    skipTaskbar: true,
+    backgroundColor: '#1E1E1E',
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  })
+
+  tasksWidgetWindow.once('ready-to-show', () => {
+    tasksWidgetWindow?.show()
+  })
+
+  tasksWidgetWindow.on('closed', () => {
+    tasksWidgetWindow = null
+  })
+
+  loadRendererRoute(tasksWidgetWindow, 'widget/tasks')
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
-// Window control IPC — the custom title bar needs these
+// Window & Widget IPC
 // ─────────────────────────────────────────────────────────────────────────────
 
 function registerWindowControlHandlers() {
@@ -126,6 +217,35 @@ function registerWindowControlHandlers() {
     }
   })
   ipcMain.on('window:close', () => mainWindow?.close())
+
+  ipcMain.handle('widget:openPomodoro', () => openPomodoroWidget())
+  ipcMain.handle('widget:openTasks', () => openTasksWidget())
+
+  ipcMain.on('widget:closeCurrent', (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.close()
+  })
+
+  ipcMain.handle('widget:setAlwaysOnTop', (event, pinned: boolean) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win) {
+      win.setAlwaysOnTop(pinned)
+      return win.isAlwaysOnTop()
+    }
+    return false
+  })
+
+  ipcMain.on('widget:focusMain', () => {
+    mainWindow?.show()
+    mainWindow?.focus()
+  })
+
+  ipcMain.on('tasks:changed', (event) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.webContents.id !== event.sender.id && !win.isDestroyed()) {
+        win.webContents.send('tasks-updated')
+      }
+    }
+  })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

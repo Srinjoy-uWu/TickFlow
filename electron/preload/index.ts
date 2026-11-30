@@ -38,6 +38,17 @@ contextBridge.exposeInMainWorld('api', {
     close: () => ipcRenderer.send('window:close'),
   },
 
+  // ── Floating Desktop Widgets ───────────────────────────────────────────────
+  widgets: {
+    openPomodoro: (): Promise<void> => ipcRenderer.invoke('widget:openPomodoro'),
+    openTasks: (): Promise<void> => ipcRenderer.invoke('widget:openTasks'),
+    closeCurrent: () => ipcRenderer.send('widget:closeCurrent'),
+    setAlwaysOnTop: (pinned: boolean): Promise<boolean> =>
+      ipcRenderer.invoke('widget:setAlwaysOnTop', pinned),
+    focusMain: () => ipcRenderer.send('widget:focusMain'),
+    notifyTasksChanged: () => ipcRenderer.send('tasks:changed'),
+  },
+
   // ── Tasks ──────────────────────────────────────────────────────────────────
   tasks: {
     getById: (taskId: number): Promise<Task | null> =>
@@ -212,7 +223,7 @@ contextBridge.exposeInMainWorld('api', {
 
   // ── Events from main → renderer ────────────────────────────────────────────
   on: (channel: string, callback: (...args: unknown[]) => void) => {
-    const allowedChannels = ['open-quick-add']
+    const allowedChannels = ['open-quick-add', 'tasks-updated']
     if (allowedChannels.includes(channel)) {
       ipcRenderer.on(channel, (_event, ...args) => callback(...args))
     }

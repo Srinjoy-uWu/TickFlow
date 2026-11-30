@@ -1,6 +1,7 @@
+import { useState, useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Flag, Calendar as CalendarIcon, Repeat, Sun, Trash2 } from 'lucide-react'
-import { format } from 'date-fns'
+import { Flag, Calendar as CalendarIcon, Repeat, Sun, Trash2, CheckCircle2, CalendarPlus } from 'lucide-react'
+import { addDays, format } from 'date-fns'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
 import { formatDueDateInfo, getNextPriority } from '@lib/taskUtils'
@@ -22,11 +23,24 @@ export function TaskItem({ task }: TaskItemProps) {
   const setSelectedTask = useUIStore((state) => state.setSelectedTask)
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
   const isSelected = selectedTaskId === task.id
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    if (!contextMenu) return
+    const close = () => setContextMenu(null)
+    window.addEventListener('click', close)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('scroll', close, true)
+    }
+  }, [contextMenu])
 
   const invalidateTasks = () => {
     queryClient.invalidateQueries({ queryKey: ['tasks'] })
     queryClient.invalidateQueries({ queryKey: ['task', task.id] })
     queryClient.invalidateQueries({ queryKey: ['lists'] })
+    window.api.widgets.notifyTasksChanged()
   }
 
   const toggleComplete = useMutation({
@@ -40,12 +54,36 @@ export function TaskItem({ task }: TaskItemProps) {
     onSuccess: invalidateTasks,
   })
 
+  const restoreTask = useMutation({
+    mutationFn: (snapshot: Task) =>
+      window.api.tasks.create({
+        title: snapshot.title,
+        description: snapshot.description ?? undefined,
+        listId: snapshot.listId ?? undefined,
+        priority: snapshot.priority,
+        dueDate: snapshot.dueDate ?? undefined,
+        dueTime: snapshot.dueTime ?? undefined,
+        recurrenceRule: snapshot.recurrenceRule ?? undefined,
+        tags: snapshot.tags,
+      }),
+    onSuccess: () => {
+      invalidateTasks()
+      toast.success('Task restored')
+    },
+  })
+
   const deleteTask = useMutation({
     mutationFn: () => window.api.tasks.delete(task.id),
     onSuccess: () => {
+      const snapshot = { ...task }
       if (isSelected) setSelectedTask(null)
       invalidateTasks()
-      toast.success('Task deleted')
+      toast('Task deleted', {
+        action: {
+          label: 'Undo',
+          onClick: () => restoreTask.mutate(snapshot),
+        },
+      })
     },
   })
 
@@ -54,117 +92,214 @@ export function TaskItem({ task }: TaskItemProps) {
   const handleCyclePriority  = (e: React.MouseEvent) => { e.stopPropagation(); updateTask.mutate({ priority: getNextPriority(task.priority) }) }
   const handleDelete         = (e: React.MouseEvent) => { e.stopPropagation(); deleteTask.mutate() }
 
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setContextMenu({
+      x: Math.min(e.clientX, window.innerWidth - 190),
+      y: Math.min(e.clientY, window.innerHeight - 220),
+    })
+  }
+
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-selected={isSelected}
-      onClick={() => setSelectedTask(task.id)}
-      onKeyDown={(e) => e.key === 'Enter' && setSelectedTask(task.id)}
-      className={`
-        task-row group flex items-center gap-2 px-3
-        min-h-[46px] rounded-lg cursor-pointer
-        transition-all duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]
-        ${isSelected
-          ? 'bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30'
-          : 'border border-transparent hover:bg-[var(--color-bg-hover)]'
-        }
-      `}
-    >
-      {/* Drag handle */}
-      <span
-        className="text-[var(--color-border)] shrink-0 opacity-0 group-hover:opacity-60 transition-opacity duration-150 cursor-grab select-none text-[16px] leading-none"
-        aria-hidden
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-selected={isSelected}
+        onClick={() => setSelectedTask(task.id)}
+        onContextMenu={handleContextMenu}
+        onKeyDown={(e) => e.key === 'Enter' && setSelectedTask(task.id)}
+        className={`
+          task-row group flex items-center gap-2 px-3
+          min-h-[46px] rounded-lg cursor-pointer
+          transition-all duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]
+          ${isSelected
+            ? 'bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30'
+            : 'border border-transparent hover:bg-[var(--color-bg-hover)]'
+          }
+        `}
       >
-        ⠿
-      </span>
-
-      {/* Checkbox */}
-      <Checkbox
-        checked={task.completed}
-        priority={task.priority}
-        onClick={handleCheckboxClick}
-      />
-
-      {/* Title + meta row */}
-      <div className="flex-1 min-w-0 py-0.5">
+        {/* Drag handle */}
         <span
-          className={`
-            block text-[13.5px] leading-snug truncate transition-colors duration-200
-            ${task.completed
-              ? 'line-through text-[var(--color-text-secondary)]'
-              : 'text-[var(--color-text-primary)]'
-            }
-          `}
+          className="text-[var(--color-border)] shrink-0 opacity-0 group-hover:opacity-60 transition-opacity duration-150 cursor-grab select-none text-[16px] leading-none"
+          aria-hidden
         >
-          {task.title}
+          ⠿
         </span>
 
-        {/* Sub-meta: tags + date in one tight row below title */}
-        {(task.tags.length > 0 || task.dueDate) && (
-          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-            {task.tags.slice(0, 2).map((tag) => (
-              <TagBadge key={tag} label={tag} />
-            ))}
-            {task.dueDate && (
-              <DueDateBadge
-                dueDate={task.dueDate}
-                dueTime={task.dueTime}
-                completed={task.completed}
-              />
-            )}
+        {/* Checkbox */}
+        <Checkbox
+          checked={task.completed}
+          priority={task.priority}
+          onClick={handleCheckboxClick}
+        />
+
+        {/* Title + meta row */}
+        <div className="flex-1 min-w-0 py-0.5">
+          <span
+            className={`
+              block text-[13.5px] leading-snug truncate transition-colors duration-200
+              ${task.completed
+                ? 'line-through text-[var(--color-text-secondary)]'
+                : 'text-[var(--color-text-primary)]'
+              }
+            `}
+          >
+            {task.title}
+          </span>
+
+          {/* Sub-meta: tags + date in one tight row below title */}
+          {(task.tags.length > 0 || task.dueDate) && (
+            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              {task.tags.slice(0, 2).map((tag) => (
+                <TagBadge key={tag} label={tag} />
+              ))}
+              {task.dueDate && (
+                <DueDateBadge
+                  dueDate={task.dueDate}
+                  dueTime={task.dueTime}
+                  completed={task.completed}
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Indicators (always visible on right) */}
+        <div className="flex items-center gap-1 shrink-0">
+          {task.recurrenceRule && (
+            <Repeat size={12} className="text-[var(--color-text-secondary)] opacity-60" aria-label="Recurring" />
+          )}
+          {task.priority !== 'none' && (
+            <Flag
+              size={12}
+              className={`shrink-0 ${PRIORITY_BG[task.priority]}`}
+              fill="currentColor"
+            />
+          )}
+        </div>
+
+        {/* Hover quick-actions */}
+        {!task.completed && (
+          <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+            <QuickActionBtn
+              aria-label="Schedule for today"
+              title="Schedule for Today"
+              onClick={handleScheduleToday}
+              hoverColor="hover:text-[var(--color-primary)]"
+            >
+              <Sun size={13} />
+            </QuickActionBtn>
+            <QuickActionBtn
+              aria-label="Cycle priority"
+              title="Cycle Priority"
+              onClick={handleCyclePriority}
+              hoverColor="hover:text-[var(--color-priority-high)]"
+            >
+              <Flag size={13} />
+            </QuickActionBtn>
+            <QuickActionBtn
+              aria-label="Delete task"
+              title="Delete Task"
+              onClick={handleDelete}
+              hoverColor="hover:text-[var(--color-overdue)]"
+            >
+              <Trash2 size={13} />
+            </QuickActionBtn>
           </div>
         )}
       </div>
 
-      {/* Indicators (always visible on right) */}
-      <div className="flex items-center gap-1 shrink-0">
-        {task.recurrenceRule && (
-          <Repeat size={12} className="text-[var(--color-text-secondary)] opacity-60" aria-label="Recurring" />
-        )}
-        {task.priority !== 'none' && (
-          <Flag
-            size={12}
-            className={`shrink-0 ${PRIORITY_BG[task.priority]}`}
-            fill="currentColor"
+      {/* Right-click context menu */}
+      {contextMenu && (
+        <div
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed z-50 w-44 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] py-1.5 text-[12.5px] animate-fade-scale"
+        >
+          <ContextMenuItem
+            icon={<CheckCircle2 size={13} />}
+            label={task.completed ? 'Mark Incomplete' : 'Mark Complete'}
+            onClick={() => { setContextMenu(null); toggleComplete.mutate() }}
           />
-        )}
-      </div>
-
-      {/* Hover quick-actions — slide in from right */}
-      {!task.completed && (
-        <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-          <QuickActionBtn
-            aria-label="Schedule for today"
-            title="Schedule for Today"
-            onClick={handleScheduleToday}
-            hoverColor="hover:text-[var(--color-primary)]"
-          >
-            <Sun size={13} />
-          </QuickActionBtn>
-          <QuickActionBtn
-            aria-label="Cycle priority"
-            title="Cycle Priority"
-            onClick={handleCyclePriority}
-            hoverColor="hover:text-[var(--color-priority-high)]"
-          >
-            <Flag size={13} />
-          </QuickActionBtn>
-          <QuickActionBtn
-            aria-label="Delete task"
-            title="Delete Task"
-            onClick={handleDelete}
-            hoverColor="hover:text-[var(--color-overdue)]"
-          >
-            <Trash2 size={13} />
-          </QuickActionBtn>
+          <ContextMenuItem
+            icon={<Sun size={13} />}
+            label="Schedule Today"
+            onClick={() => {
+              setContextMenu(null)
+              updateTask.mutate({ dueDate: format(new Date(), 'yyyy-MM-dd') })
+            }}
+          />
+          <ContextMenuItem
+            icon={<CalendarPlus size={13} />}
+            label="Schedule Tomorrow"
+            onClick={() => {
+              setContextMenu(null)
+              updateTask.mutate({ dueDate: format(addDays(new Date(), 1), 'yyyy-MM-dd') })
+            }}
+          />
+          <div className="my-1 border-t border-[var(--color-border)]" />
+          <div className="px-3 py-1 flex items-center justify-between">
+            <span className="text-[11px] text-[var(--color-text-secondary)]">Priority</span>
+            <div className="flex items-center gap-1">
+              {(['none', 'low', 'medium', 'high'] as Priority[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  title={p}
+                  onClick={() => {
+                    setContextMenu(null)
+                    updateTask.mutate({ priority: p })
+                  }}
+                  className={`p-1 rounded hover:bg-[var(--color-bg-hover)] ${
+                    task.priority === p ? 'bg-[var(--color-bg-hover)]' : ''
+                  } ${p === 'none' ? 'text-[var(--color-text-secondary)]' : PRIORITY_BG[p]}`}
+                >
+                  <Flag size={11} fill={p === 'none' ? 'none' : 'currentColor'} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="my-1 border-t border-[var(--color-border)]" />
+          <ContextMenuItem
+            icon={<Trash2 size={13} />}
+            label="Delete Task"
+            danger
+            onClick={() => { setContextMenu(null); deleteTask.mutate() }}
+          />
         </div>
       )}
-    </div>
+    </>
   )
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
+
+function ContextMenuItem({
+  icon,
+  label,
+  danger,
+  onClick,
+}: {
+  icon: React.ReactNode
+  label: string
+  danger?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-[var(--color-bg-hover)] ${
+        danger ? 'text-[var(--color-overdue)]' : 'text-[var(--color-text-primary)]'
+      }`}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  )
+}
 
 interface QuickActionBtnProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   hoverColor: string
