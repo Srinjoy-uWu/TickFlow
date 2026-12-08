@@ -1,12 +1,24 @@
-import { app, BrowserWindow, ipcMain, shell, Tray, Menu, globalShortcut } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, Tray, Menu, globalShortcut, screen } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
 import { registerTaskIpcHandlers } from './ipc/tasks.ipc'
 import { registerListIpcHandlers } from './ipc/lists.ipc'
 import { registerHabitIpcHandlers } from './ipc/habits.ipc'
 import { registerPomodoroIpcHandlers } from './ipc/pomodoro.ipc'
-import { registerSettingsIpcHandlers, getStoredPreferences } from './ipc/settings.ipc'
+import {
+  registerSettingsIpcHandlers,
+  getStoredPreferences,
+  getWidgetBounds,
+  saveWidgetBounds,
+} from './ipc/settings.ipc'
 import { registerAIIpcHandlers } from './ipc/ai.ipc'
+import { clampWidgetBounds } from '../../src/lib/widgetUtils'
+
+// Enforce single-instance lock so duplicate launches focus the existing window
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+}
 
 // Keep a global reference so the window is not garbage collected
 let mainWindow: BrowserWindow | null = null
@@ -132,6 +144,20 @@ function registerGlobalShortcuts() {
   })
 }
 
+function attachWidgetBoundsPersistence(win: BrowserWindow, widgetId: 'pomodoro' | 'tasks') {
+  let saveTimer: NodeJS.Timeout | null = null
+  const scheduleSave = () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      if (!win.isDestroyed()) {
+        saveWidgetBounds(widgetId, win.getBounds())
+      }
+    }, 250)
+  }
+  win.on('move', scheduleSave)
+  win.on('resize', scheduleSave)
+}
+
 function openPomodoroWidget() {
   if (pomodoroWidgetWindow && !pomodoroWidgetWindow.isDestroyed()) {
     pomodoroWidgetWindow.show()
@@ -139,9 +165,19 @@ function openPomodoroWidget() {
     return
   }
 
+  const workArea = screen.getPrimaryDisplay().workArea
+  const bounds = clampWidgetBounds(getWidgetBounds('pomodoro'), workArea, {
+    width: 296,
+    height: 162,
+    minWidth: 280,
+    minHeight: 150,
+  })
+
   pomodoroWidgetWindow = new BrowserWindow({
-    width: 280,
-    height: 126,
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
     frame: false,
     resizable: false,
     alwaysOnTop: true,
@@ -155,6 +191,8 @@ function openPomodoroWidget() {
       sandbox: false,
     },
   })
+
+  attachWidgetBoundsPersistence(pomodoroWidgetWindow, 'pomodoro')
 
   pomodoroWidgetWindow.once('ready-to-show', () => {
     pomodoroWidgetWindow?.show()
@@ -174,9 +212,19 @@ function openTasksWidget() {
     return
   }
 
+  const workArea = screen.getPrimaryDisplay().workArea
+  const bounds = clampWidgetBounds(getWidgetBounds('tasks'), workArea, {
+    width: 330,
+    height: 440,
+    minWidth: 260,
+    minHeight: 280,
+  })
+
   tasksWidgetWindow = new BrowserWindow({
-    width: 320,
-    height: 420,
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
     minWidth: 260,
     minHeight: 280,
     frame: false,
@@ -191,6 +239,8 @@ function openTasksWidget() {
       sandbox: false,
     },
   })
+
+  attachWidgetBoundsPersistence(tasksWidgetWindow, 'tasks')
 
   tasksWidgetWindow.once('ready-to-show', () => {
     tasksWidgetWindow?.show()
@@ -234,6 +284,16 @@ function registerWindowControlHandlers() {
     return false
   })
 
+  ipcMain.handle('widget:setOpacity', (event, opacity: number) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win) {
+      const clamped = Math.max(0.4, Math.min(1, opacity))
+      win.setOpacity(clamped)
+      return clamped
+    }
+    return 1
+  })
+
   ipcMain.on('widget:focusMain', () => {
     mainWindow?.show()
     mainWindow?.focus()
@@ -252,7 +312,17 @@ function registerWindowControlHandlers() {
 // App lifecycle
 // ─────────────────────────────────────────────────────────────────────────────
 
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+  }
+})
+
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return
+  app.setAppUserModelId('com.tickflow.app')
   createMainWindow()
   createTray()
   registerGlobalShortcuts()

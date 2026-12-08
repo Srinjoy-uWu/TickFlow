@@ -392,7 +392,7 @@ export function SettingsView() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-[12.5px] text-[var(--color-text-secondary)]">
               <p className="text-[var(--color-text-primary)] font-medium">
-                TickFlow v0.7.0 · MIT License
+                TickFlow v0.8.0 · MIT License
               </p>
               <p className="mt-0.5">All data stored offline in local SQLite</p>
             </div>

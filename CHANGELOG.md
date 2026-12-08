@@ -7,6 +7,14 @@ TickFlow uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.8.0] - 2026-12-08
+
+### Added
+- **Production Hardening**: Single-instance app lock (`requestSingleInstanceLock`), Windows `AppUserModelId` for native notifications, and a React `ErrorBoundary` with one-click recovery
+- **Persistent Widget Bounds & Opacity**: Floating widgets remember their screen position/size in SQLite (clamped to visible display) and support live opacity cycling (`100% / 85% / 70%`)
+- **Upgraded Pomodoro Mini-Widget**: Link active focus sessions to a specific task directly from the mini-widget, with offline Web Audio completion chime and desktop notifications
+- **Upgraded Desktop Tasks Widget**: Added `Next 7` tab alongside `Today` and `Inbox`, NLP quick-add parsing, priority flags, overdue date highlighting, and quick delete
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

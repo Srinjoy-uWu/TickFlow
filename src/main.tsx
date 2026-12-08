@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { getAccentPreset } from '@lib/exportUtils'
 import App from './App'
+import { ErrorBoundary } from '@components/common/ErrorBoundary'
 import { PomodoroMiniWidget } from '@components/widgets/PomodoroMiniWidget'
 import { TasksDesktopWidget } from '@components/widgets/TasksDesktopWidget'
 import './styles/global.css'
@@ -45,14 +46,16 @@ if (isPomodoroWidget || isTasksWidget) {
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      {isPomodoroWidget ? (
-        <PomodoroMiniWidget />
-      ) : isTasksWidget ? (
-        <TasksDesktopWidget />
-      ) : (
-        <App />
-      )}
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        {isPomodoroWidget ? (
+          <PomodoroMiniWidget />
+        ) : isTasksWidget ? (
+          <TasksDesktopWidget />
+        ) : (
+          <App />
+        )}
+      </QueryClientProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 )

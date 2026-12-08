@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld('api', {
     closeCurrent: () => ipcRenderer.send('widget:closeCurrent'),
     setAlwaysOnTop: (pinned: boolean): Promise<boolean> =>
       ipcRenderer.invoke('widget:setAlwaysOnTop', pinned),
+    setOpacity: (opacity: number): Promise<number> =>
+      ipcRenderer.invoke('widget:setOpacity', opacity),
     focusMain: () => ipcRenderer.send('widget:focusMain'),
     notifyTasksChanged: () => ipcRenderer.send('tasks:changed'),
   },

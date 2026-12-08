@@ -41,6 +41,7 @@ declare global {
         openTasks: () => Promise<void>
         closeCurrent: () => void
         setAlwaysOnTop: (pinned: boolean) => Promise<boolean>
+        setOpacity: (opacity: number) => Promise<number>
         focusMain: () => void
         notifyTasksChanged: () => void
       }

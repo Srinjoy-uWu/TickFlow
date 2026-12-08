@@ -14,6 +14,7 @@ import {
 } from '../db/schema'
 import { tasksToCsv } from '../../../src/lib/exportUtils'
 import { isNewerVersion, type UpdateCheckResult } from '../../../src/lib/updateUtils'
+import type { WidgetBounds } from '../../../src/lib/widgetUtils'
 import type {
   ApiKeyStatus,
   ExportResult,
@@ -44,6 +45,32 @@ export function getStoredPreferences(): UserPreferences {
     return { ...DEFAULT_PREFERENCES, ...parsed }
   } catch {
     return DEFAULT_PREFERENCES
+  }
+}
+
+export function getWidgetBounds(widgetId: 'pomodoro' | 'tasks'): Partial<WidgetBounds> {
+  const row = db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, `widget:bounds:${widgetId}`))
+    .get()
+  if (!row) return {}
+  try {
+    return JSON.parse(row.value) as Partial<WidgetBounds>
+  } catch {
+    return {}
+  }
+}
+
+export function saveWidgetBounds(widgetId: 'pomodoro' | 'tasks', bounds: WidgetBounds): void {
+  const key = `widget:bounds:${widgetId}`
+  const serialized = JSON.stringify(bounds)
+  const timestamp = now()
+  const existing = db.select().from(settings).where(eq(settings.key, key)).get()
+  if (existing) {
+    db.update(settings).set({ value: serialized, updatedAt: timestamp }).where(eq(settings.key, key)).run()
+  } else {
+    db.insert(settings).values({ key, value: serialized, updatedAt: timestamp }).run()
   }
 }
 

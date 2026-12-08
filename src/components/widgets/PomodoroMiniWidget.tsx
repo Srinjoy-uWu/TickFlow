@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Play, Pause, RotateCcw, SkipForward, ExternalLink, X, Timer } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Play, Pause, RotateCcw, SkipForward, ExternalLink, X, Timer, Eye } from 'lucide-react'
+import { getNextOpacity, playCompletionChime } from '@lib/widgetUtils'
+import type { Task } from '@/types'
 
 type MiniMode = 'focus' | 'short_break' | 'long_break'
 
@@ -11,19 +13,35 @@ const MODE_CONFIG: Record<MiniMode, { label: string; minutes: number }> = {
 }
 
 /**
- * Floating always-on-top Pomodoro mini-window (280×126).
+ * Floating always-on-top Pomodoro mini-window (296×162) with task linking,
+ * opacity control, completion chime, and desktop notifications.
  */
 export function PomodoroMiniWidget() {
   const queryClient = useQueryClient()
   const [mode, setMode] = useState<MiniMode>('focus')
   const [secondsLeft, setSecondsLeft] = useState(MODE_CONFIG.focus.minutes * 60)
   const [isRunning, setIsRunning] = useState(false)
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null)
+  const [opacity, setOpacity] = useState(1)
+
+  const { data: activeTasks = [] } = useQuery<Task[]>({
+    queryKey: ['widget-pomo-tasks'],
+    queryFn: () => window.api.tasks.getBySmartList('all'),
+  })
+
+  useEffect(() => {
+    const onTasksUpdated = () => {
+      queryClient.invalidateQueries({ queryKey: ['widget-pomo-tasks'] })
+    }
+    window.api.on('tasks-updated', onTasksUpdated)
+    return () => window.api.off('tasks-updated', onTasksUpdated)
+  }, [queryClient])
 
   const startSession = useMutation({
     mutationFn: () =>
       window.api.pomodoro.startSession({
-        taskId: null,
+        taskId: selectedTaskId,
         durationMinutes: MODE_CONFIG[mode].minutes,
       }),
     onSuccess: (session) => setActiveSessionId(session.id),
@@ -45,6 +63,15 @@ export function PomodoroMiniWidget() {
           setIsRunning(false)
           if (mode === 'focus' && activeSessionId !== null) {
             completeSession.mutate(activeSessionId)
+          }
+          playCompletionChime()
+          if (typeof Notification !== 'undefined' && Notification.permission !== 'denied') {
+            new Notification('TickFlow Focus', {
+              body:
+                mode === 'focus'
+                  ? 'Focus session complete! Time for a short break.'
+                  : 'Break finished! Ready for your next focus block.',
+            })
           }
           return 0
         }
@@ -80,6 +107,11 @@ export function PomodoroMiniWidget() {
     setActiveSessionId(null)
   }
 
+  const handleCycleOpacity = async () => {
+    const next = await window.api.widgets.setOpacity(getNextOpacity(opacity))
+    setOpacity(next)
+  }
+
   return (
     <div className="flex flex-col h-full bg-[var(--color-bg-surface)] border border-[var(--color-border)] select-none overflow-hidden">
       {/* Draggable header */}
@@ -90,6 +122,16 @@ export function PomodoroMiniWidget() {
         </div>
 
         <div className="no-drag flex items-center gap-1">
+          <button
+            type="button"
+            title={`Opacity: ${Math.round(opacity * 100)}% (click to cycle)`}
+            aria-label="Cycle widget opacity"
+            onClick={handleCycleOpacity}
+            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
+          >
+            <Eye size={10} />
+            <span>{Math.round(opacity * 100)}%</span>
+          </button>
           <button
             type="button"
             title="Open main window"
@@ -112,41 +154,61 @@ export function PomodoroMiniWidget() {
       </div>
 
       {/* Timer body */}
-      <div className="flex-1 flex items-center justify-between px-4">
-        <div className="text-[32px] font-bold tracking-tight tabular-nums text-[var(--color-text-primary)]">
-          {mins}:{secs}
+      <div className="flex-1 flex flex-col justify-center px-3.5 gap-1.5">
+        <div className="flex items-center justify-between">
+          <div className="text-[30px] leading-none font-bold tracking-tight tabular-nums text-[var(--color-text-primary)]">
+            {mins}:{secs}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleToggle}
+              aria-label={isRunning ? 'Pause' : 'Start'}
+              className="icon-touch w-8 h-8 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center hover:bg-[var(--color-primary-hover)]"
+            >
+              {isRunning ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleReset}
+              title="Reset"
+              aria-label="Reset timer"
+              className="icon-touch w-7 h-7 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center"
+            >
+              <RotateCcw size={12} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSkip}
+              title="Switch Focus / Break"
+              aria-label="Switch mode"
+              className="icon-touch w-7 h-7 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center"
+            >
+              <SkipForward size={12} />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleToggle}
-            aria-label={isRunning ? 'Pause' : 'Start'}
-            className="icon-touch w-9 h-9 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center hover:bg-[var(--color-primary-hover)]"
-          >
-            {isRunning ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            title="Reset"
-            aria-label="Reset timer"
-            className="icon-touch w-7 h-7 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center"
-          >
-            <RotateCcw size={12} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSkip}
-            title="Switch Focus / Break"
-            aria-label="Switch mode"
-            className="icon-touch w-7 h-7 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center"
-          >
-            <SkipForward size={12} />
-          </button>
-        </div>
+        {/* Linked task selector */}
+        <select
+          aria-label="Link task to focus session"
+          value={selectedTaskId ?? ''}
+          onChange={(e) => setSelectedTaskId(e.target.value ? Number(e.target.value) : null)}
+          className="w-full h-7 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-app)] px-2 text-[11.5px] text-[var(--color-text-secondary)] outline-none focus:border-[var(--color-primary)] truncate"
+        >
+          <option value="">No linked task</option>
+          {activeTasks
+            .filter((t) => !t.completed)
+            .slice(0, 25)
+            .map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+        </select>
       </div>
 
       {/* Thin progress bar at bottom */}
