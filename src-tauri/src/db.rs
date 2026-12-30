@@ -123,8 +123,9 @@ impl DbState {
             "
             PRAGMA journal_mode = WAL;
             PRAGMA synchronous = NORMAL;
-            PRAGMA cache_size = -8000;
+            PRAGMA cache_size = -4000;
             PRAGMA temp_store = MEMORY;
+            PRAGMA mmap_size = 0;
             PRAGMA foreign_keys = ON;
 
             CREATE TABLE IF NOT EXISTS folders (

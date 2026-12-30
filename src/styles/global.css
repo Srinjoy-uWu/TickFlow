@@ -290,8 +290,8 @@ select:focus-visible {
 
 .aurora-glass {
   background: var(--color-bg-surface);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid var(--color-border);
   border-radius: 16px;
   box-shadow:
@@ -327,6 +327,7 @@ select:focus-visible {
 
 .task-row {
   border-radius: 12px;
+  contain: layout style;
   transition:
     background-color 260ms var(--ease-fluid),
     border-color 260ms var(--ease-fluid),

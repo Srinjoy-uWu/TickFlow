@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpDown, BarChart2, Bot, Calendar, Columns3, Flame, GanttChart, List, PanelLeft, Settings, Timer } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
@@ -6,14 +6,35 @@ import { GlassSelect } from '@components/common/GlassSelect'
 import { TaskList as TaskListView } from '@components/tasks/TaskList'
 import { QuickAddBar } from '@components/tasks/QuickAddBar'
 import { GlidingTabs } from '@components/common/GlidingTabs'
-import { CalendarView } from '@components/calendar/CalendarView'
-import { HabitsView } from '@components/habits/HabitsView'
-import { PomodoroView } from '@components/pomodoro/PomodoroView'
-import { StatsPage } from '@components/stats/StatsPage'
-import { AIPlannerView } from '@components/ai-planner/AIPlannerView'
-import { SettingsView } from '@components/settings/SettingsView'
 import type { TaskSortBy } from '@lib/taskUtils'
 import type { TaskList, ViewType } from '@/types'
+
+const CalendarView = lazy(() =>
+  import('@components/calendar/CalendarView').then((m) => ({ default: m.CalendarView }))
+)
+const HabitsView = lazy(() =>
+  import('@components/habits/HabitsView').then((m) => ({ default: m.HabitsView }))
+)
+const PomodoroView = lazy(() =>
+  import('@components/pomodoro/PomodoroView').then((m) => ({ default: m.PomodoroView }))
+)
+const StatsPage = lazy(() =>
+  import('@components/stats/StatsPage').then((m) => ({ default: m.StatsPage }))
+)
+const AIPlannerView = lazy(() =>
+  import('@components/ai-planner/AIPlannerView').then((m) => ({ default: m.AIPlannerView }))
+)
+const SettingsView = lazy(() =>
+  import('@components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
+)
+
+function ToolFallback() {
+  return (
+    <div className="flex-1 flex items-center justify-center text-[13px] text-[var(--color-text-secondary)]">
+      Loading…
+    </div>
+  )
+}
 
 const SMART_LIST_TITLES: Record<string, string> = {
   inbox:           'Inbox',
@@ -103,7 +124,9 @@ export function MainPanel() {
       className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
     >
         {toolHeader(<Calendar size={20} className="text-[var(--color-primary)] shrink-0" />, 'Calendar')}
-        <CalendarView />
+        <Suspense fallback={<ToolFallback />}>
+          <CalendarView />
+        </Suspense>
       </main>
     )
   }
@@ -115,7 +138,9 @@ export function MainPanel() {
       className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
     >
         {toolHeader(<Flame size={20} className="text-[#FF9500] shrink-0" />, 'Habits')}
-        <HabitsView />
+        <Suspense fallback={<ToolFallback />}>
+          <HabitsView />
+        </Suspense>
       </main>
     )
   }
@@ -127,7 +152,9 @@ export function MainPanel() {
       className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
     >
         {toolHeader(<Timer size={20} className="text-[var(--color-primary)] shrink-0" />, 'Pomodoro Focus')}
-        <PomodoroView />
+        <Suspense fallback={<ToolFallback />}>
+          <PomodoroView />
+        </Suspense>
       </main>
     )
   }
@@ -139,7 +166,9 @@ export function MainPanel() {
       className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
     >
         {toolHeader(<BarChart2 size={20} className="text-[var(--color-accent)] shrink-0" />, 'Statistics')}
-        <StatsPage />
+        <Suspense fallback={<ToolFallback />}>
+          <StatsPage />
+        </Suspense>
       </main>
     )
   }
@@ -151,7 +180,9 @@ export function MainPanel() {
       className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
     >
         {toolHeader(<Bot size={20} className="text-[var(--color-accent)] shrink-0" />, 'AI Planner')}
-        <AIPlannerView />
+        <Suspense fallback={<ToolFallback />}>
+          <AIPlannerView />
+        </Suspense>
       </main>
     )
   }
@@ -163,7 +194,9 @@ export function MainPanel() {
       className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
     >
         {toolHeader(<Settings size={20} className="text-[var(--color-primary)] shrink-0" />, 'Settings')}
-        <SettingsView />
+        <Suspense fallback={<ToolFallback />}>
+          <SettingsView />
+        </Suspense>
       </main>
     )
   }

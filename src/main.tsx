@@ -14,6 +14,7 @@ const queryClient = new QueryClient({
     queries: {
       // Data in this app comes from local SQLite — no need for background refetching
       staleTime: Infinity,
+      gcTime: 1000 * 60 * 5,
       refetchOnWindowFocus: false,
     },
   },
