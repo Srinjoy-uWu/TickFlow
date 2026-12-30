@@ -8,7 +8,7 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calendar as CalendarIcon, Flag } from 'lucide-react'
 import { formatDueDateInfo } from '@lib/taskUtils'
 import { useUIStore } from '@stores/ui.store'
@@ -36,6 +36,12 @@ const PRIORITY_COLOURS: Record<Priority, string> = {
  */
 export function KanbanBoard({ tasks }: KanbanBoardProps) {
   const queryClient = useQueryClient()
+  const activeListId = useUIStore((state) => state.activeListId)
+
+  const { data: completedTasks = [] } = useQuery<Task[]>({
+    queryKey: ['tasks', 'smart', 'completed'],
+    queryFn: () => window.api.tasks.getBySmartList('completed'),
+  })
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -48,8 +54,21 @@ export function KanbanBoard({ tasks }: KanbanBoardProps) {
       window.api.tasks.updateKanbanColumn(taskId, column),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      queryClient.invalidateQueries({ queryKey: ['lists'] })
+      window.api.widgets.notifyTasksChanged()
     },
   })
+
+  const doneCompleted = completedTasks.filter(
+    (t) =>
+      t.kanbanColumn === 'done' &&
+      (activeListId === null || t.listId === activeListId)
+  )
+
+  const allBoardTasks = [
+    ...tasks,
+    ...doneCompleted.filter((ct) => !tasks.some((t) => t.id === ct.id)),
+  ]
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
@@ -57,7 +76,7 @@ export function KanbanBoard({ tasks }: KanbanBoardProps) {
 
     const taskId = Number(active.id)
     const targetColumn = String(over.id)
-    const task = tasks.find((t) => t.id === taskId)
+    const task = allBoardTasks.find((t) => t.id === taskId)
     if (!task || task.kanbanColumn === targetColumn) return
 
     moveColumn.mutate({ taskId, column: targetColumn })
@@ -67,7 +86,9 @@ export function KanbanBoard({ tasks }: KanbanBoardProps) {
     <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 h-full py-3">
         {COLUMNS.map((col) => {
-          const colTasks = tasks.filter((t) => (t.kanbanColumn || 'todo') === col.id)
+          const colTasks = allBoardTasks.filter(
+            (t) => (t.kanbanColumn || 'todo') === col.id
+          )
           return (
             <KanbanColumn
               key={col.id}

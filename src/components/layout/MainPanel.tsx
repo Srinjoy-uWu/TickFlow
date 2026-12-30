@@ -5,6 +5,7 @@ import { useUIStore } from '@stores/ui.store'
 import { GlassSelect } from '@components/common/GlassSelect'
 import { TaskList as TaskListView } from '@components/tasks/TaskList'
 import { QuickAddBar } from '@components/tasks/QuickAddBar'
+import { CompletedTasksStack } from '@components/tasks/CompletedTasksStack'
 import { GlidingTabs } from '@components/common/GlidingTabs'
 import type { TaskSortBy } from '@lib/taskUtils'
 import type { TaskList, ViewType } from '@/types'
@@ -322,6 +323,8 @@ export function MainPanel() {
         ) : null}
         </div>
       </div>
+
+      <CompletedTasksStack />
     </main>
   )
 }

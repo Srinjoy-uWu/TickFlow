@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Play, Pause, RotateCcw, SkipForward, Volume2, VolumeX, PictureInPicture2 } from 'lucide-react'
+import { Play, Pause, RotateCcw, SkipForward, Volume2, VolumeX, PictureInPicture2, Minus, Plus, Coffee, Sparkles } from 'lucide-react'
 import { format } from 'date-fns'
 import { GlassSelect } from '@components/common/GlassSelect'
 import { GlidingTabs } from '@components/common/GlidingTabs'
@@ -19,15 +19,28 @@ const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS
 export function PomodoroView() {
   const {
     mode,
+    durations,
     secondsLeft,
     isRunning,
     selectedTaskId,
+    completionPrompt,
     toggleRun,
     reset,
     switchMode,
     setSelectedTaskId,
+    setModeDuration,
+    extendFocus,
+    startBreakWithMinutes,
+    dismissPrompt,
   } = usePomodoroStore()
   const [ambient, setAmbient] = useState<AmbientSound>('off')
+  const [breakChoice, setBreakChoice] = useState(durations.short_break)
+
+  useEffect(() => {
+    if (completionPrompt?.suggestedBreakMinutes) {
+      setBreakChoice(completionPrompt.suggestedBreakMinutes)
+    }
+  }, [completionPrompt])
 
   const audioCtxRef = useRef<AudioContext | null>(null)
   const noiseSourceRef = useRef<AudioBufferSourceNode | null>(null)
@@ -95,8 +108,8 @@ export function PomodoroView() {
     return stopAudio
   }, [ambient])
 
-  const totalSeconds = POMODORO_MODES[mode].minutes * 60
-  const progress = 1 - secondsLeft / totalSeconds
+  const totalSeconds = durations[mode] * 60
+  const progress = totalSeconds > 0 ? 1 - secondsLeft / totalSeconds : 0
   const dashOffset = CIRCLE_CIRCUMFERENCE * (1 - progress)
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
@@ -130,6 +143,105 @@ export function PomodoroView() {
           <span>Mini Widget</span>
         </button>
       </div>
+
+      {/* Custom duration control (syncs with floating widget) */}
+      <div className="flex items-center gap-2 mb-5 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-input)] text-[12px]">
+        <span className="text-[var(--color-text-secondary)]">
+          {POMODORO_MODES[mode].label} length:
+        </span>
+        <button
+          type="button"
+          disabled={isRunning || durations[mode] <= 1}
+          aria-label="Decrease minutes"
+          onClick={() => setModeDuration(mode, durations[mode] - 1)}
+          className="p-1 rounded-lg hover:bg-[var(--color-bg-hover)] text-[var(--color-text-primary)] disabled:opacity-40"
+        >
+          <Minus size={12} />
+        </button>
+        <input
+          type="number"
+          min={1}
+          max={180}
+          disabled={isRunning}
+          aria-label="Custom timer minutes"
+          value={durations[mode]}
+          onChange={(e) => setModeDuration(mode, Number(e.target.value))}
+          className="w-12 text-center font-semibold tabular-nums bg-transparent text-[var(--color-text-primary)] outline-none"
+        />
+        <span className="text-[var(--color-text-secondary)]">min</span>
+        <button
+          type="button"
+          disabled={isRunning || durations[mode] >= 180}
+          aria-label="Increase minutes"
+          onClick={() => setModeDuration(mode, durations[mode] + 5)}
+          className="p-1 rounded-lg hover:bg-[var(--color-bg-hover)] text-[var(--color-text-primary)] disabled:opacity-40"
+        >
+          <Plus size={12} />
+        </button>
+      </div>
+
+      {/* Post-focus interactive prompt */}
+      {completionPrompt?.visible && (
+        <div className="w-full max-w-md mb-5 p-4 rounded-2xl border border-[var(--color-primary)]/40 bg-[var(--color-bg-popover)] shadow-xl space-y-3 animate-bottom-menu">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--color-text-primary)]">
+              <Sparkles size={15} className="text-[var(--color-primary)]" />
+              <span>Focus session complete! What would you like to do?</span>
+            </div>
+            <button
+              type="button"
+              onClick={dismissPrompt}
+              className="text-[11.5px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+            >
+              Dismiss
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void extendFocus(5)}
+              className="px-3 py-1.5 rounded-xl bg-[var(--color-primary)] text-white text-[12px] font-medium hover:bg-[var(--color-primary-hover)]"
+            >
+              Focus +5m
+            </button>
+            <button
+              type="button"
+              onClick={() => void extendFocus(10)}
+              className="px-3 py-1.5 rounded-xl bg-[var(--color-primary-light)] text-[var(--color-primary)] text-[12px] font-medium"
+            >
+              Focus +10m
+            </button>
+
+            <div className="ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setBreakChoice((b) => Math.max(1, b - 1))}
+                className="p-1 rounded-lg border border-[var(--color-border)] text-[var(--color-text-secondary)]"
+                aria-label="Shorter break"
+              >
+                <Minus size={11} />
+              </button>
+              <button
+                type="button"
+                onClick={() => startBreakWithMinutes(breakChoice)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-[12px] font-medium hover:bg-emerald-600"
+              >
+                <Coffee size={13} />
+                <span>Take {breakChoice}m Break</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBreakChoice((b) => Math.min(60, b + 5))}
+                className="p-1 rounded-lg border border-[var(--color-border)] text-[var(--color-text-secondary)]"
+                aria-label="Longer break"
+              >
+                <Plus size={11} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Circular SVG countdown */}
       <div className="relative w-60 h-60 flex items-center justify-center mb-6">

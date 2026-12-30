@@ -12,15 +12,34 @@ export const POMODORO_MODES: Record<
   long_break:  { label: 'Long Break',  minutes: 15, color: '#7066EE' },
 }
 
+const DEFAULT_DURATIONS: Record<PomodoroMode, number> = {
+  focus: 25,
+  short_break: 5,
+  long_break: 15,
+}
+
 const STORAGE_KEY = 'tickflow:pomodoro-state'
+
+export interface CompletionPrompt {
+  visible: boolean
+  completedMode: PomodoroMode
+  suggestedBreakMinutes: number
+}
 
 interface PersistedPomodoro {
   mode: PomodoroMode
+  durations: Record<PomodoroMode, number>
   isRunning: boolean
   endAtEpochMs: number | null
   remainingSeconds: number
   selectedTaskId: number | null
   activeSessionId: number | null
+  completionPrompt: CompletionPrompt | null
+}
+
+function clampMinutes(val: number): number {
+  if (!Number.isFinite(val)) return 25
+  return Math.max(1, Math.min(180, Math.round(val)))
 }
 
 function loadState(): PersistedPomodoro {
@@ -30,26 +49,35 @@ function loadState(): PersistedPomodoro {
       const parsed = JSON.parse(raw) as Partial<PersistedPomodoro>
       const mode: PomodoroMode =
         parsed.mode && parsed.mode in POMODORO_MODES ? parsed.mode : 'focus'
-      const defaultSecs = POMODORO_MODES[mode].minutes * 60
+      const durations: Record<PomodoroMode, number> = {
+        focus: clampMinutes(parsed.durations?.focus ?? DEFAULT_DURATIONS.focus),
+        short_break: clampMinutes(parsed.durations?.short_break ?? DEFAULT_DURATIONS.short_break),
+        long_break: clampMinutes(parsed.durations?.long_break ?? DEFAULT_DURATIONS.long_break),
+      }
+      const defaultSecs = durations[mode] * 60
       if (parsed.isRunning && typeof parsed.endAtEpochMs === 'number') {
         const left = Math.max(0, Math.ceil((parsed.endAtEpochMs - Date.now()) / 1000))
         return {
           mode,
+          durations,
           isRunning: left > 0,
           endAtEpochMs: left > 0 ? parsed.endAtEpochMs : null,
           remainingSeconds: left > 0 ? left : defaultSecs,
           selectedTaskId: parsed.selectedTaskId ?? null,
           activeSessionId: parsed.activeSessionId ?? null,
+          completionPrompt: parsed.completionPrompt ?? null,
         }
       }
       return {
         mode,
+        durations,
         isRunning: false,
         endAtEpochMs: null,
         remainingSeconds:
           typeof parsed.remainingSeconds === 'number' ? parsed.remainingSeconds : defaultSecs,
         selectedTaskId: parsed.selectedTaskId ?? null,
         activeSessionId: parsed.activeSessionId ?? null,
+        completionPrompt: parsed.completionPrompt ?? null,
       }
     }
   } catch {
@@ -57,11 +85,13 @@ function loadState(): PersistedPomodoro {
   }
   return {
     mode: 'focus',
+    durations: { ...DEFAULT_DURATIONS },
     isRunning: false,
     endAtEpochMs: null,
-    remainingSeconds: POMODORO_MODES.focus.minutes * 60,
+    remainingSeconds: DEFAULT_DURATIONS.focus * 60,
     selectedTaskId: null,
     activeSessionId: null,
+    completionPrompt: null,
   }
 }
 
@@ -80,6 +110,10 @@ interface PomodoroStore extends PersistedPomodoro {
   switchMode: (mode: PomodoroMode) => void
   skip: () => void
   setSelectedTaskId: (taskId: number | null) => void
+  setModeDuration: (mode: PomodoroMode, minutes: number) => void
+  extendFocus: (minutes: number) => Promise<void>
+  startBreakWithMinutes: (minutes: number) => void
+  dismissPrompt: () => void
   syncFromStorage: () => void
   tick: () => void
 }
@@ -98,11 +132,13 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
         : s.secondsLeft
       const next: PersistedPomodoro = {
         mode: s.mode,
+        durations: s.durations,
         isRunning: false,
         endAtEpochMs: null,
         remainingSeconds: left,
         selectedTaskId: s.selectedTaskId,
         activeSessionId: s.activeSessionId,
+        completionPrompt: null,
       }
       saveState(next)
       set({ ...next, secondsLeft: left })
@@ -112,22 +148,24 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
         try {
           const session = await window.api.pomodoro.startSession({
             taskId: s.selectedTaskId,
-            durationMinutes: POMODORO_MODES[s.mode].minutes,
+            durationMinutes: s.durations[s.mode],
           })
           sessionId = session.id
         } catch {
           // Continue timer even if DB session logging fails
         }
       }
-      const left = s.secondsLeft > 0 ? s.secondsLeft : POMODORO_MODES[s.mode].minutes * 60
+      const left = s.secondsLeft > 0 ? s.secondsLeft : s.durations[s.mode] * 60
       const endAt = Date.now() + left * 1000
       const next: PersistedPomodoro = {
         mode: s.mode,
+        durations: s.durations,
         isRunning: true,
         endAtEpochMs: endAt,
         remainingSeconds: left,
         selectedTaskId: s.selectedTaskId,
         activeSessionId: sessionId,
+        completionPrompt: null,
       }
       saveState(next)
       set({ ...next, secondsLeft: left })
@@ -136,14 +174,16 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
 
   reset: () => {
     const s = get()
-    const full = POMODORO_MODES[s.mode].minutes * 60
+    const full = s.durations[s.mode] * 60
     const next: PersistedPomodoro = {
       mode: s.mode,
+      durations: s.durations,
       isRunning: false,
       endAtEpochMs: null,
       remainingSeconds: full,
       selectedTaskId: s.selectedTaskId,
       activeSessionId: null,
+      completionPrompt: null,
     }
     saveState(next)
     set({ ...next, secondsLeft: full })
@@ -151,14 +191,16 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
 
   switchMode: (mode) => {
     const s = get()
-    const full = POMODORO_MODES[mode].minutes * 60
+    const full = s.durations[mode] * 60
     const next: PersistedPomodoro = {
       mode,
+      durations: s.durations,
       isRunning: false,
       endAtEpochMs: null,
       remainingSeconds: full,
       selectedTaskId: s.selectedTaskId,
       activeSessionId: null,
+      completionPrompt: null,
     }
     saveState(next)
     set({ ...next, secondsLeft: full })
@@ -174,14 +216,106 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
     const s = get()
     const next: PersistedPomodoro = {
       mode: s.mode,
+      durations: s.durations,
       isRunning: s.isRunning,
       endAtEpochMs: s.endAtEpochMs,
       remainingSeconds: s.secondsLeft,
       selectedTaskId: taskId,
       activeSessionId: s.activeSessionId,
+      completionPrompt: s.completionPrompt,
     }
     saveState(next)
     set({ selectedTaskId: taskId })
+  },
+
+  setModeDuration: (mode, minutes) => {
+    const s = get()
+    const clamped = clampMinutes(minutes)
+    const nextDurations = { ...s.durations, [mode]: clamped }
+    const shouldUpdateRemaining = !s.isRunning && s.mode === mode
+    const nextRemaining = shouldUpdateRemaining ? clamped * 60 : s.secondsLeft
+    const next: PersistedPomodoro = {
+      mode: s.mode,
+      durations: nextDurations,
+      isRunning: s.isRunning,
+      endAtEpochMs: s.endAtEpochMs,
+      remainingSeconds: nextRemaining,
+      selectedTaskId: s.selectedTaskId,
+      activeSessionId: s.activeSessionId,
+      completionPrompt: s.completionPrompt,
+    }
+    saveState(next)
+    set({
+      durations: nextDurations,
+      remainingSeconds: nextRemaining,
+      secondsLeft: nextRemaining,
+    })
+  },
+
+  extendFocus: async (minutes) => {
+    const s = get()
+    const clamped = clampMinutes(minutes)
+    let sessionId: number | null = null
+    if (typeof window !== 'undefined' && window.api) {
+      try {
+        const session = await window.api.pomodoro.startSession({
+          taskId: s.selectedTaskId,
+          durationMinutes: clamped,
+        })
+        sessionId = session.id
+      } catch {
+        // Continue timer even if DB logging fails
+      }
+    }
+    const left = clamped * 60
+    const next: PersistedPomodoro = {
+      mode: 'focus',
+      durations: s.durations,
+      isRunning: true,
+      endAtEpochMs: Date.now() + left * 1000,
+      remainingSeconds: left,
+      selectedTaskId: s.selectedTaskId,
+      activeSessionId: sessionId,
+      completionPrompt: null,
+    }
+    saveState(next)
+    set({ ...next, secondsLeft: left })
+  },
+
+  startBreakWithMinutes: (minutes) => {
+    const s = get()
+    const clamped = clampMinutes(minutes)
+    const nextDurations = { ...s.durations, short_break: clamped }
+    const left = clamped * 60
+    const next: PersistedPomodoro = {
+      mode: 'short_break',
+      durations: nextDurations,
+      isRunning: true,
+      endAtEpochMs: Date.now() + left * 1000,
+      remainingSeconds: left,
+      selectedTaskId: s.selectedTaskId,
+      activeSessionId: null,
+      completionPrompt: null,
+    }
+    saveState(next)
+    set({ ...next, secondsLeft: left })
+  },
+
+  dismissPrompt: () => {
+    const s = get()
+    const full = s.durations[s.mode] * 60
+    const next: PersistedPomodoro = {
+      mode: s.mode,
+      durations: s.durations,
+      isRunning: false,
+      endAtEpochMs: null,
+      remainingSeconds: full,
+      selectedTaskId: s.selectedTaskId,
+      activeSessionId: null,
+      completionPrompt: null,
+    }
+    saveState(next)
+    set({ ...next, secondsLeft: full })
   },
 
   syncFromStorage: () => {
@@ -196,13 +330,24 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
     if (left <= 0) {
       const completedSessionId = s.activeSessionId
       const completedMode = s.mode
+      const prompt: CompletionPrompt | null =
+        completedMode === 'focus'
+          ? {
+              visible: true,
+              completedMode,
+              suggestedBreakMinutes: s.durations.short_break,
+            }
+          : null
+
       const next: PersistedPomodoro = {
         mode: s.mode,
+        durations: s.durations,
         isRunning: false,
         endAtEpochMs: null,
         remainingSeconds: 0,
         selectedTaskId: s.selectedTaskId,
         activeSessionId: null,
+        completionPrompt: prompt,
       }
       saveState(next)
       set({ ...next, secondsLeft: 0 })
@@ -215,7 +360,7 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
         new Notification('TickFlow Focus', {
           body:
             completedMode === 'focus'
-              ? 'Focus session complete! Time for a short break.'
+              ? `Focus complete! Take a ${s.durations.short_break}m break or keep focusing.`
               : 'Break finished! Ready for your next focus block.',
         })
       }

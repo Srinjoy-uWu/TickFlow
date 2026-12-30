@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Toaster } from 'sonner'
+import { Toaster, toast } from 'sonner'
 import { GripHorizontal } from 'lucide-react'
 import { useUIStore, type CardKey } from '@stores/ui.store'
+import { usePomodoroStore } from '@stores/pomodoro.store'
 import { getAccentPreset } from '@lib/exportUtils'
 import { TitleBar } from '@components/layout/TitleBar'
 import { IconRail } from '@components/layout/IconRail'
@@ -24,6 +25,7 @@ export default function App() {
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
   const cardOrder = useUIStore((state) => state.cardOrder)
   const setCardOrder = useUIStore((state) => state.setCardOrder)
+  const completionPrompt = usePomodoroStore((state) => state.completionPrompt)
   const [draggedCard, setDraggedCard] = useState<CardKey | null>(null)
   const [dropTargetCard, setDropTargetCard] = useState<CardKey | null>(null)
   const [dragDelta, setDragDelta] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -34,6 +36,22 @@ export default function App() {
     detail: null,
   })
   const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!completionPrompt?.visible) return
+    const mins = completionPrompt.suggestedBreakMinutes
+    toast('Focus session complete! Keep going or take a break?', {
+      duration: 12000,
+      action: {
+        label: `Break (${mins}m)`,
+        onClick: () => usePomodoroStore.getState().startBreakWithMinutes(mins),
+      },
+      cancel: {
+        label: 'Focus +5m',
+        onClick: () => void usePomodoroStore.getState().extendFocus(5),
+      },
+    })
+  }, [completionPrompt])
 
   useEffect(() => {
     const root = document.documentElement
