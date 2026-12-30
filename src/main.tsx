@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { getAccentPreset } from '@lib/exportUtils'
 import { installTauriBridge } from '@lib/tauriApi'
+import { useUIStore } from '@stores/ui.store'
 import App from './App'
 import { ErrorBoundary } from '@components/common/ErrorBoundary'
 import { PomodoroMiniWidget } from '@components/widgets/PomodoroMiniWidget'
@@ -43,6 +44,9 @@ installTauriBridge()
 // Suppress the default WebView2 browser context menu outside editable inputs
 window.addEventListener('contextmenu', (e) => {
   const target = e.target as HTMLElement | null
+  if (!target?.closest('[data-task-context-trigger="true"]')) {
+    useUIStore.getState().setContextMenuTaskId(null)
+  }
   const tag = target?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) {
     return

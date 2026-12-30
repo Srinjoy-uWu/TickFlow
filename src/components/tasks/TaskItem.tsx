@@ -22,22 +22,33 @@ export function TaskItem({ task }: TaskItemProps) {
   const queryClient = useQueryClient()
   const setSelectedTask = useUIStore((state) => state.setSelectedTask)
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
+  const contextMenuTaskId = useUIStore((state) => state.contextMenuTaskId)
+  const setContextMenuTaskId = useUIStore((state) => state.setContextMenuTaskId)
   const isSelected = selectedTaskId === task.id
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
+  const isContextOpen = contextMenu !== null && contextMenuTaskId === task.id
   const [isExiting, setIsExiting] = useState(false)
   const [actionState, setActionState] = useState<'idle' | 'complete' | 'wontdo' | 'discard'>('idle')
   const hasFocus = selectedTaskId !== null
 
   useEffect(() => {
-    if (!contextMenu) return
-    const close = () => setContextMenu(null)
+    if (!isContextOpen) return
+    const close = () => {
+      setContextMenu(null)
+      setContextMenuTaskId(null)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
     window.addEventListener('click', close)
     window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('click', close)
       window.removeEventListener('scroll', close, true)
+      window.removeEventListener('keydown', onKeyDown)
     }
-  }, [contextMenu])
+  }, [isContextOpen, setContextMenuTaskId])
 
   const invalidateTasks = () => {
     queryClient.invalidateQueries({ queryKey: ['tasks'] })
@@ -125,9 +136,10 @@ export function TaskItem({ task }: TaskItemProps) {
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
+    setContextMenuTaskId(task.id)
     setContextMenu({
       x: Math.min(e.clientX, window.innerWidth - 190),
-      y: Math.min(e.clientY, window.innerHeight - 220),
+      y: Math.min(e.clientY, window.innerHeight - 240),
     })
   }
 
@@ -136,6 +148,7 @@ export function TaskItem({ task }: TaskItemProps) {
       <div
         role="button"
         tabIndex={0}
+        data-task-context-trigger="true"
         aria-selected={isSelected}
         onClick={() => setSelectedTask(task.id)}
         onContextMenu={handleContextMenu}
@@ -269,11 +282,12 @@ export function TaskItem({ task }: TaskItemProps) {
       </div>
 
       {/* Right-click context menu */}
-      {contextMenu && (
+      {isContextOpen && contextMenu && (
         <div
           style={{ top: contextMenu.y, left: contextMenu.x }}
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-50 w-44 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] py-1.5 text-[12.5px] animate-fade-scale"
+          onContextMenu={(e) => e.preventDefault()}
+          className="fixed z-50 w-44 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-popover)] shadow-2xl py-1.5 text-[12.5px] animate-fade-scale"
         >
           <ContextMenuItem
             icon={<CheckCircle2 size={13} />}

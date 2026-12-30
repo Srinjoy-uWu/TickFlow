@@ -99,6 +99,7 @@ interface UIState {
   sortBy: TaskSortBy
   viewType: ViewType
   selectedTaskId: number | null
+  contextMenuTaskId: number | null
   isQuickAddOpen: boolean
   isFilterModalOpen: boolean
   isMobileSidebarOpen: boolean
@@ -123,6 +124,7 @@ interface UIState {
   setSortBy: (sortBy: TaskSortBy) => void
   setViewType: (viewType: ViewType) => void
   setSelectedTask: (id: number | null) => void
+  setContextMenuTaskId: (id: number | null) => void
   setQuickAddOpen: (open: boolean) => void
   setFilterModalOpen: (open: boolean) => void
   setMobileSidebarOpen: (open: boolean) => void
@@ -155,6 +157,7 @@ export const useUIStore = create<UIState>((set) => ({
   sortBy: 'default',
   viewType: initialView,
   selectedTaskId: null,
+  contextMenuTaskId: null,
   isQuickAddOpen: false,
   isFilterModalOpen: false,
   isMobileSidebarOpen: false,
@@ -242,6 +245,9 @@ export const useUIStore = create<UIState>((set) => ({
 
   setSelectedTask: (id) =>
     set({ selectedTaskId: id }),
+
+  setContextMenuTaskId: (id) =>
+    set({ contextMenuTaskId: id }),
 
   setQuickAddOpen: (open) =>
     set({ isQuickAddOpen: open }),
