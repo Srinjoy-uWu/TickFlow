@@ -36,6 +36,11 @@ export function PomodoroMiniWidget() {
   })
   const [pinned, setPinned] = useState(true)
 
+  // Apply saved native window opacity on mount
+  useEffect(() => {
+    void window.api.widgets.setOpacity(opacity)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const { data: activeTasks = [] } = useQuery<Task[]>({
     queryKey: ['widget-pomo-tasks'],
     queryFn: () => window.api.tasks.getBySmartList('all'),

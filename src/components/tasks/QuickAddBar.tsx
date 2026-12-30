@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, KeyboardEvent } from 'react'
 import { Plus, Calendar, Flag, Hash, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, addDays } from 'date-fns'
-import { parseTaskInput } from '@lib/taskParser'
+import { parseTaskInput, findDateSpan, type DateSpanMatch } from '@lib/taskParser'
 import { useUIStore } from '@stores/ui.store'
 import type { ParsedTaskInput } from '@/types'
 
@@ -22,6 +22,8 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
   const [inputValue, setInputValue] = useState('')
   const [isFocused, setIsFocused] = useState(false)
   const [parsed, setParsed] = useState<ParsedTaskInput | null>(null)
+  const [dateSpan, setDateSpan] = useState<DateSpanMatch | null>(null)
+  const [revertedDateText, setRevertedDateText] = useState<string | null>(null)
   const internalRef = useRef<HTMLInputElement>(null)
   const inputRef = externalRef ?? internalRef
   const queryClient = useQueryClient()
@@ -107,19 +109,74 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
   const reset = () => {
     setInputValue('')
     setParsed(null)
+    setDateSpan(null)
+    setRevertedDateText(null)
+  }
+
+  const computeEffectiveParsed = (
+    value: string,
+    revertedText: string | null
+  ): { nextParsed: ParsedTaskInput | null; nextSpan: DateSpanMatch | null } => {
+    if (!value.trim()) return { nextParsed: null, nextSpan: null }
+    const nextSpan = findDateSpan(value)
+    const baseParsed = parseTaskInput(value)
+    if (nextSpan && revertedText === nextSpan.text) {
+      // Keep the matched date text as part of the task title and ignore date/time
+      const stripNonDate = parseTaskInput(
+        value.slice(0, nextSpan.start) + ' ' + value.slice(nextSpan.end)
+      )
+      const fullTitle = `${stripNonDate.title ? value.replace(/!(high|medium|low|[123])\b/gi, '').replace(/#[a-zA-Z0-9_-]+/g, '').replace(/\^[a-zA-Z0-9_-]+/g, '').replace(/\s+/g, ' ').trim() : value.trim()}`
+      return {
+        nextParsed: {
+          ...baseParsed,
+          title: fullTitle || value.trim(),
+          dueDate: null,
+          dueTime: null,
+        },
+        nextSpan,
+      }
+    }
+    return { nextParsed: baseParsed, nextSpan }
   }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
     setInputValue(value)
-    setParsed(value.trim() ? parseTaskInput(value) : null)
+    const nextSpan = value.trim() ? findDateSpan(value) : null
+    const nextReverted =
+      revertedDateText && nextSpan && nextSpan.text === revertedDateText
+        ? revertedDateText
+        : null
+    if (nextReverted !== revertedDateText) setRevertedDateText(nextReverted)
+    const { nextParsed } = computeEffectiveParsed(value, nextReverted)
+    setDateSpan(nextSpan)
+    setParsed(nextParsed)
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (
+      e.key === 'Backspace' &&
+      dateSpan &&
+      revertedDateText !== dateSpan.text &&
+      e.currentTarget.selectionStart === e.currentTarget.selectionEnd
+    ) {
+      const pos = e.currentTarget.selectionStart ?? 0
+      if (pos >= dateSpan.start && pos <= dateSpan.end) {
+        e.preventDefault()
+        setRevertedDateText(dateSpan.text)
+        const { nextParsed } = computeEffectiveParsed(inputValue, dateSpan.text)
+        setParsed(nextParsed)
+        return
+      }
+    }
     if (e.key === 'Enter') {
       e.preventDefault()
       if (!inputValue.trim()) return
-      createTask.mutate({ parsedInput: parsed ?? parseTaskInput(inputValue), openDetail: e.shiftKey })
+      const { nextParsed } = computeEffectiveParsed(inputValue, revertedDateText)
+      createTask.mutate({
+        parsedInput: nextParsed ?? parseTaskInput(inputValue),
+        openDetail: e.shiftKey,
+      })
     }
     if (e.key === 'Escape') {
       reset()
@@ -129,7 +186,11 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
 
   const handleSubmit = () => {
     if (!inputValue.trim()) return
-    createTask.mutate({ parsedInput: parsed ?? parseTaskInput(inputValue), openDetail: false })
+    const { nextParsed } = computeEffectiveParsed(inputValue, revertedDateText)
+    createTask.mutate({
+      parsedInput: nextParsed ?? parseTaskInput(inputValue),
+      openDetail: false,
+    })
   }
 
   if (activeSmartListId === 'completed' || searchQuery.trim().length > 0) return null
@@ -170,17 +231,31 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
           <Plus size={isExpanded ? 15 : 14} strokeWidth={2.2} />
         </button>
 
-        <input
-          ref={inputRef}
-          type="text"
-          value={inputValue}
-          onChange={handleInputChange}
-          onKeyDown={handleKeyDown}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
-          placeholder={isExpanded ? 'Add task (Enter to save · Shift+Enter for details)' : 'Add task'}
-          className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]"
-        />
+        <div className="relative flex-1 min-w-0 flex items-center">
+          {dateSpan && revertedDateText !== dateSpan.text && inputValue && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center text-[13.5px] whitespace-pre overflow-hidden text-transparent"
+            >
+              <span>{inputValue.slice(0, dateSpan.start)}</span>
+              <mark className="bg-[var(--color-primary)]/20 text-transparent rounded-md ring-1 ring-[var(--color-primary)]/45">
+                {inputValue.slice(dateSpan.start, dateSpan.end)}
+              </mark>
+              <span>{inputValue.slice(dateSpan.end)}</span>
+            </div>
+          )}
+          <input
+            ref={inputRef}
+            type="text"
+            value={inputValue}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            placeholder={isExpanded ? 'Add task (Enter to save · Shift+Enter for details)' : 'Add task'}
+            className="relative z-10 w-full bg-transparent border-none outline-none text-[13.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]"
+          />
+        </div>
 
         {/* Inline NLP token pills — compact on the right, never expands height */}
         {hasTokens && (

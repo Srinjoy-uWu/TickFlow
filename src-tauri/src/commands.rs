@@ -1295,3 +1295,40 @@ pub fn widget_focus_main(app: AppHandle) {
 pub fn widget_notify_tasks_changed(app: AppHandle) {
     let _ = app.emit("tasks-updated", ());
 }
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub fn widget_set_opacity(window: tauri::WebviewWindow, opacity: f64) -> Result<f64, String> {
+    use std::ffi::c_void;
+    const GWL_EXSTYLE: i32 = -20;
+    const WS_EX_LAYERED: isize = 0x0008_0000;
+    const LWA_ALPHA: u32 = 0x0000_0002;
+    extern "system" {
+        fn GetWindowLongPtrW(hwnd: *mut c_void, n_index: i32) -> isize;
+        fn SetWindowLongPtrW(hwnd: *mut c_void, n_index: i32, dw_new_long: isize) -> isize;
+        fn SetLayeredWindowAttributes(
+            hwnd: *mut c_void,
+            cr_key: u32,
+            b_alpha: u8,
+            dw_flags: u32,
+        ) -> i32;
+    }
+
+    let clamped = opacity.clamp(0.35, 1.0);
+    let alpha = (clamped * 255.0).round() as u8;
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?.0;
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        if (ex & WS_EX_LAYERED) == 0 {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+        }
+        SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+    }
+    Ok(clamped)
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command]
+pub fn widget_set_opacity(_window: tauri::WebviewWindow, opacity: f64) -> Result<f64, String> {
+    Ok(opacity.clamp(0.35, 1.0))
+}

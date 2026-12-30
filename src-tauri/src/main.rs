@@ -128,6 +128,7 @@ fn main() {
             commands::widget_open_tasks,
             commands::widget_focus_main,
             commands::widget_notify_tasks_changed,
+            commands::widget_set_opacity,
         ])
         .run(tauri::generate_context!())
         .expect("error while running TickFlow");

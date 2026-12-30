@@ -16,6 +16,32 @@ import type { ParsedTaskInput, Priority } from '@/types'
  *   → { title: "Buy groceries", dueDate: "2024-12-01", dueTime: "18:00",
  *       priority: "high", tags: ["errands"], listName: "Personal" }
  */
+export interface DateSpanMatch {
+  start: number
+  end: number
+  text: string
+  dueDate: string
+  dueTime: string | null
+}
+
+/**
+ * Finds the character span of any detected date/time token in the raw input
+ * for inline highlighting in QuickAddBar.
+ */
+export function findDateSpan(raw: string): DateSpanMatch | null {
+  const results = chrono.parse(raw, new Date(), { forwardDate: true })
+  if (results.length === 0) return null
+  const first = results[0]
+  const d = first.date()
+  return {
+    start: first.index,
+    end: first.index + first.text.length,
+    text: first.text,
+    dueDate: format(d, 'yyyy-MM-dd'),
+    dueTime: first.start.isCertain('hour') ? format(d, 'HH:mm') : null,
+  }
+}
+
 export function parseTaskInput(raw: string): ParsedTaskInput {
   let remaining = raw
 

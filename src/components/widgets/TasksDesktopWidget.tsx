@@ -52,6 +52,11 @@ export function TasksDesktopWidget() {
     queryFn: () => window.api.tasks.getBySmartList(view),
   })
 
+  // Apply saved native window opacity on mount
+  useEffect(() => {
+    void window.api.widgets.setOpacity(opacity)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Stay in sync with main window mutations
   useEffect(() => {
     const onTasksUpdated = () => {

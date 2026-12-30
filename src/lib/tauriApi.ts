@@ -36,7 +36,7 @@ export function installTauriBridge() {
         await currentWin.setAlwaysOnTop(pinned)
         return pinned
       },
-      setOpacity: async (opacity: number) => opacity,
+      setOpacity: (opacity: number) => invoke<number>('widget_set_opacity', { opacity }),
       focusMain: () => {
         void invoke('widget_focus_main')
       },
