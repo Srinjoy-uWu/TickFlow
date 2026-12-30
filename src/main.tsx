@@ -40,6 +40,16 @@ function applyStoredThemeForWidget() {
 
 installTauriBridge()
 
+// Suppress the default WebView2 browser context menu outside editable inputs
+window.addEventListener('contextmenu', (e) => {
+  const target = e.target as HTMLElement | null
+  const tag = target?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) {
+    return
+  }
+  e.preventDefault()
+})
+
 const hash = window.location.hash
 const isPomodoroWidget = hash === '#/widget/pomodoro'
 const isTasksWidget = hash === '#/widget/tasks'
