@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { getAccentPreset } from '@lib/exportUtils'
+import { installTauriBridge } from '@lib/tauriApi'
 import App from './App'
 import { ErrorBoundary } from '@components/common/ErrorBoundary'
 import { PomodoroMiniWidget } from '@components/widgets/PomodoroMiniWidget'
@@ -35,6 +36,8 @@ function applyStoredThemeForWidget() {
     document.documentElement.classList.add('dark')
   }
 }
+
+installTauriBridge()
 
 const hash = window.location.hash
 const isPomodoroWidget = hash === '#/widget/pomodoro'

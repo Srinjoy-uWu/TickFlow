@@ -24,6 +24,6 @@
       "@main/*": ["electron/main/*"]
     }
   },
-  "include": ["src/**/*", "electron/**/*"],
+  "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "dist-electron", "release"]
 }

@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Toaster } from 'sonner'
-import { useUIStore } from '@stores/ui.store'
+import { GripHorizontal } from 'lucide-react'
+import { useUIStore, type CardKey } from '@stores/ui.store'
 import { getAccentPreset } from '@lib/exportUtils'
 import { TitleBar } from '@components/layout/TitleBar'
 import { IconRail } from '@components/layout/IconRail'
@@ -10,6 +11,7 @@ import { MainPanel } from '@components/layout/MainPanel'
 import { RightPanel } from '@components/layout/RightPanel'
 import { QuickAddModal } from '@components/tasks/QuickAddModal'
 import { SmartFilterModal } from '@components/tasks/SmartFilterModal'
+import { SnowOverlay } from '@components/common/SnowOverlay'
 
 /**
  * Root application component — TickTick-faithful 4-column desktop layout:
@@ -20,6 +22,17 @@ export default function App() {
   const theme = useUIStore((state) => state.theme)
   const accentColor = useUIStore((state) => state.accentColor)
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
+  const cardOrder = useUIStore((state) => state.cardOrder)
+  const setCardOrder = useUIStore((state) => state.setCardOrder)
+  const [draggedCard, setDraggedCard] = useState<CardKey | null>(null)
+  const [dropTargetCard, setDropTargetCard] = useState<CardKey | null>(null)
+  const [dragDelta, setDragDelta] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const dragStartRef = useRef<{ x: number; y: number; key: CardKey } | null>(null)
+  const cardRefs = useRef<Record<CardKey, HTMLDivElement | null>>({
+    sidebar: null,
+    main: null,
+    detail: null,
+  })
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -132,19 +145,128 @@ export default function App() {
   }, [])
 
   return (
-    <div className="flex flex-col h-full bg-[var(--color-bg-app)]">
+    <div className="aurora-canvas relative flex flex-col h-full p-2.5 gap-2.5">
+      <SnowOverlay />
       <TitleBar />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 gap-2.5 overflow-hidden">
         <IconRail onFocusSearch={() => searchInputRef.current?.focus()} />
-        <Sidebar searchInputRef={searchInputRef} />
-        <MainPanel />
-        <RightPanel taskId={selectedTaskId} />
+        {cardOrder.map((cardKey) => {
+          const isDragging = draggedCard === cardKey
+          const isDropTarget = dropTargetCard === cardKey && draggedCard !== cardKey
+          const isMain = cardKey === 'main'
+          const wrapperClass = isMain
+            ? 'group/card relative flex flex-1 min-w-0'
+            : 'group/card relative flex shrink-0'
+
+          return (
+            <div
+              key={cardKey}
+              ref={(el) => {
+                cardRefs.current[cardKey] = el
+              }}
+              style={
+                isDragging
+                  ? {
+                      transform: `translate3d(${dragDelta.x}px, ${Math.max(-10, Math.min(10, dragDelta.y))}px, 0) scale(1.015)`,
+                      transition: 'box-shadow 200ms ease, opacity 200ms ease',
+                    }
+                  : undefined
+              }
+              className={`${wrapperClass} rounded-2xl transition-all duration-300 ease-[var(--ease-fluid)] ${
+                isDragging
+                  ? 'shadow-2xl ring-2 ring-[var(--color-primary)]/50 opacity-95 z-30'
+                  : isDropTarget
+                  ? 'ring-2 ring-[var(--color-primary)]/60 scale-[0.985]'
+                  : ''
+              }`}
+            >
+              <button
+                type="button"
+                title="Drag to swap panel position"
+                aria-label={`Drag to swap ${cardKey} panel`}
+                onPointerDown={(e) => {
+                  e.stopPropagation()
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  dragStartRef.current = { x: e.clientX, y: e.clientY, key: cardKey }
+                  setDraggedCard(cardKey)
+                  setDropTargetCard(null)
+                  setDragDelta({ x: 0, y: 0 })
+                }}
+                onPointerMove={(e) => {
+                  const start = dragStartRef.current
+                  if (!start || start.key !== cardKey) return
+                  setDragDelta({ x: e.clientX - start.x, y: e.clientY - start.y })
+
+                  let found: CardKey | null = null
+                  for (const otherKey of cardOrder) {
+                    if (otherKey === cardKey) continue
+                    const el = cardRefs.current[otherKey]
+                    if (!el) continue
+                    const rect = el.getBoundingClientRect()
+                    if (rect.width > 0 && e.clientX >= rect.left && e.clientX <= rect.right) {
+                      found = otherKey
+                      break
+                    }
+                  }
+                  setDropTargetCard(found)
+                }}
+                onPointerUp={(e) => {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId)
+                  }
+                  if (dropTargetCard && dropTargetCard !== cardKey) {
+                    const next = [...cardOrder]
+                    const fromIdx = next.indexOf(cardKey)
+                    const toIdx = next.indexOf(dropTargetCard)
+                    if (fromIdx !== -1 && toIdx !== -1) {
+                      const swapped = next[fromIdx]
+                      next[fromIdx] = next[toIdx]
+                      next[toIdx] = swapped
+                      setCardOrder(next)
+                    }
+                  }
+                  dragStartRef.current = null
+                  setDraggedCard(null)
+                  setDropTargetCard(null)
+                  setDragDelta({ x: 0, y: 0 })
+                }}
+                onPointerCancel={() => {
+                  dragStartRef.current = null
+                  setDraggedCard(null)
+                  setDropTargetCard(null)
+                  setDragDelta({ x: 0, y: 0 })
+                }}
+                className="hidden md:flex items-center justify-center absolute top-1 left-1/2 -translate-x-1/2 z-20 w-9 h-3.5 rounded-full bg-[var(--color-bg-hover)]/90 text-[var(--color-text-secondary)] opacity-35 group-hover/card:opacity-100 cursor-grab active:cursor-grabbing transition-opacity duration-200 touch-none"
+              >
+                <GripHorizontal size={11} />
+              </button>
+              {cardKey === 'sidebar' ? (
+                <Sidebar searchInputRef={searchInputRef} />
+              ) : cardKey === 'main' ? (
+                <MainPanel />
+              ) : (
+                <RightPanel taskId={selectedTaskId} />
+              )}
+            </div>
+          )
+        })}
       </div>
 
       <QuickAddModal />
       <SmartFilterModal />
-      <Toaster position="bottom-right" richColors />
+      <Toaster
+        position="bottom-right"
+        theme={theme}
+        offset={{ bottom: 22, right: 22 }}
+        toastOptions={{
+          className:
+            'aurora-glass !rounded-2xl !bg-[var(--color-bg-surface)] !text-[var(--color-text-primary)] !border !border-[var(--color-border)] !backdrop-blur-2xl !shadow-xl',
+          style: {
+            width: 'min(356px, calc(100vw - 44px))',
+          },
+        }}
+      />
     </div>
   )
 }

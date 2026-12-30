@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Filter, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
+import { GlassSelect } from '@components/common/GlassSelect'
 import type { CustomFilterConfig, Priority, TaskList } from '@/types'
 
 const FILTER_COLORS = ['#7066EE', '#4772FA', '#34C759', '#FF9500', '#FF3B30']
@@ -116,35 +117,39 @@ export function SmartFilterModal() {
               <label className="block text-[12px] font-medium text-[var(--color-text-secondary)] mb-1">
                 Priority
               </label>
-              <select
+              <GlassSelect
+                ariaLabel="Filter priority"
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as Priority | 'any')}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--color-bg-app)] border border-[var(--color-border)] text-[13px] text-[var(--color-text-primary)]"
-              >
-                <option value="any">Any</option>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
-                <option value="none">None</option>
-              </select>
+                onChange={(val) => setPriority(val as Priority | 'any')}
+                className="w-full"
+                options={[
+                  { value: 'any', label: 'Any' },
+                  { value: 'high', label: 'High' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'low', label: 'Low' },
+                  { value: 'none', label: 'None' },
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-[12px] font-medium text-[var(--color-text-secondary)] mb-1">
                 Date Range
               </label>
-              <select
-                value={dateRange}
-                onChange={(e) =>
-                  setDateRange(e.target.value as CustomFilterConfig['dateRange'])
+              <GlassSelect
+                ariaLabel="Filter date range"
+                value={dateRange ?? 'any'}
+                onChange={(val) =>
+                  setDateRange(val as CustomFilterConfig['dateRange'])
                 }
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--color-bg-app)] border border-[var(--color-border)] text-[13px] text-[var(--color-text-primary)]"
-              >
-                <option value="any">Any date</option>
-                <option value="today">Today</option>
-                <option value="next7days">Next 7 Days</option>
-                <option value="overdue">Overdue</option>
-              </select>
+                className="w-full"
+                options={[
+                  { value: 'any', label: 'Any date' },
+                  { value: 'today', label: 'Today' },
+                  { value: 'next7days', label: 'Next 7 Days' },
+                  { value: 'overdue', label: 'Overdue' },
+                ]}
+              />
             </div>
           </div>
 
@@ -153,19 +158,17 @@ export function SmartFilterModal() {
               <label className="block text-[12px] font-medium text-[var(--color-text-secondary)] mb-1">
                 List
               </label>
-              <select
+              <GlassSelect
+                ariaLabel="Filter list"
                 value={listId}
-                onChange={(e) => setListId(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--color-bg-app)] border border-[var(--color-border)] text-[13px] text-[var(--color-text-primary)]"
-              >
-                <option value="any">All Lists</option>
-                <option value="inbox">Inbox</option>
-                {lists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setListId}
+                className="w-full"
+                options={[
+                  { value: 'any', label: 'All Lists' },
+                  { value: 'inbox', label: 'Inbox' },
+                  ...lists.map((l) => ({ value: String(l.id), label: l.name })),
+                ]}
+              />
             </div>
 
             <div>

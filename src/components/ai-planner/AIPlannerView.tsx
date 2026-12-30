@@ -4,15 +4,17 @@ import {
   Sparkles,
   KeyRound,
   CalendarPlus,
-  Send,
   Loader2,
   Check,
   MessageSquare,
   CalendarRange,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { GlassSelect } from '@components/common/GlassSelect'
+import { GlidingTabs } from '@components/common/GlidingTabs'
+import { AssistantChatPanel } from '@components/ai-planner/AssistantChatPanel'
 import type { GeneratedSchedule } from '@lib/aiSchemas'
-import type { AIChatMessage, ApiKeyStatus, LLMProvider } from '@/types'
+import type { ApiKeyStatus, LLMProvider } from '@/types'
 
 const PROVIDERS: { id: LLMProvider; label: string; hint: string }[] = [
   { id: 'openai', label: 'OpenAI',  hint: 'gpt-4o-mini' },
@@ -42,10 +44,6 @@ export function AIPlannerView() {
   const [mode, setMode] = useState<'daily' | 'weekly'>('daily')
   const [prompt, setPrompt] = useState('')
   const [schedule, setSchedule] = useState<GeneratedSchedule | null>(null)
-
-  // Chat state
-  const [messages, setMessages] = useState<AIChatMessage[]>([])
-  const [chatInput, setChatInput] = useState('')
 
   // API key input state
   const [keyDraft, setKeyDraft] = useState('')
@@ -102,67 +100,37 @@ export function AIPlannerView() {
     onError: (err: Error) => toast.error(err.message),
   })
 
-  const sendChat = useMutation({
-    mutationFn: (nextMessages: AIChatMessage[]) =>
-      window.api.ai.chat({ messages: nextMessages, provider }),
-    onSuccess: (reply, sentMessages) => {
-      setMessages([...sentMessages, { role: 'assistant', content: reply }])
-    },
-    onError: (err: Error) => toast.error(err.message),
-  })
-
-  const handleChatSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = chatInput.trim()
-    if (!trimmed || sendChat.isPending) return
-    const next: AIChatMessage[] = [...messages, { role: 'user', content: trimmed }]
-    setMessages(next)
-    setChatInput('')
-    sendChat.mutate(next)
-  }
-
   return (
     <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
       {/* Top toolbar: Mode tabs + Provider + API Keys */}
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--color-bg-app)] border border-[var(--color-border)]">
-          <button
-            onClick={() => setTab('schedule')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[12.5px] font-medium transition-colors ${
-              tab === 'schedule'
-                ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)] shadow-sm'
-                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-            }`}
-          >
-            <CalendarRange size={14} />
-            Schedule Planner
-          </button>
-          <button
-            onClick={() => setTab('chat')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[12.5px] font-medium transition-colors ${
-              tab === 'chat'
-                ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)] shadow-sm'
-                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-            }`}
-          >
-            <MessageSquare size={14} />
-            AI Chat
-          </button>
-        </div>
+        <GlidingTabs
+          value={tab}
+          onChange={(val) => setTab(val as 'schedule' | 'chat')}
+          options={[
+            {
+              value: 'schedule',
+              label: 'Schedule Planner',
+              icon: <CalendarRange size={14} />,
+            },
+            {
+              value: 'chat',
+              label: 'AI Chat',
+              icon: <MessageSquare size={14} />,
+            },
+          ]}
+        />
 
         <div className="flex items-center gap-2">
-          <select
-            aria-label="LLM Provider"
+          <GlassSelect
+            ariaLabel="LLM Provider"
             value={provider}
-            onChange={(e) => setProvider(e.target.value as LLMProvider)}
-            className="px-2.5 py-1.5 rounded-lg bg-[var(--color-bg-app)] border border-[var(--color-border)] text-[12.5px] text-[var(--color-text-primary)] outline-none"
-          >
-            {PROVIDERS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label} ({p.hint}) {keyStatus?.[p.id] ? '✓' : ''}
-              </option>
-            ))}
-          </select>
+            options={PROVIDERS.map((p) => ({
+              value: p.id,
+              label: `${p.label} (${p.hint}) ${keyStatus?.[p.id] ? '✓' : ''}`,
+            }))}
+            onChange={(val) => setProvider(val as LLMProvider)}
+          />
 
           <button
             onClick={() => setShowKeys((v) => !v)}
@@ -353,57 +321,8 @@ export function AIPlannerView() {
         </div>
       )}
 
-      {/* Tab 2: AI Chat */}
-      {tab === 'chat' && (
-        <div className="flex flex-col h-[520px] rounded-xl bg-[var(--color-bg-app)] border border-[var(--color-border)] overflow-hidden">
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {messages.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center text-[var(--color-text-secondary)]">
-                <Sparkles size={26} className="text-[var(--color-accent)] mb-2" />
-                <p className="text-[14px] text-[var(--color-text-primary)] font-medium">
-                  Ask TickFlow AI anything about your tasks or schedule
-                </p>
-                <p className="text-[12px] mt-1">
-                  Your pending tasks and habits are shared automatically for context.
-                </p>
-              </div>
-            ) : (
-              messages.map((msg, i) => (
-                <div
-                  key={i}
-                  className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-[13.5px] whitespace-pre-wrap ${
-                    msg.role === 'user'
-                      ? 'ml-auto bg-[var(--color-primary)] text-white'
-                      : 'mr-auto bg-[var(--color-bg-surface)] border border-[var(--color-border)] text-[var(--color-text-primary)]'
-                  }`}
-                >
-                  {msg.content}
-                </div>
-              ))
-            )}
-          </div>
-
-          <form
-            onSubmit={handleChatSubmit}
-            className="flex items-center gap-2 p-3 border-t border-[var(--color-border)] bg-[var(--color-bg-surface)]"
-          >
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask for a breakdown, prioritization, or study plan..."
-              className="flex-1 bg-transparent text-[13.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] outline-none"
-            />
-            <button
-              type="submit"
-              disabled={!chatInput.trim() || sendChat.isPending}
-              className="icon-touch p-2 rounded-lg bg-[var(--color-primary)] text-white disabled:opacity-50"
-            >
-              {sendChat.isPending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
-            </button>
-          </form>
-        </div>
-      )}
+      {/* Tab 2: AI Chat (assistant-ui) */}
+      {tab === 'chat' && <AssistantChatPanel provider={provider} />}
     </div>
   )
 }

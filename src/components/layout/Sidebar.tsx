@@ -33,7 +33,8 @@ interface SidebarProps {
  * Second column — TickTick-style navigation sidebar with rounded pill selections.
  */
 export function Sidebar({ searchInputRef }: SidebarProps) {
-  const { sidebarWidth, setSidebarWidth } = useUIStore()
+  const { sidebarWidth, setSidebarWidth, isMobileSidebarOpen, setMobileSidebarOpen } =
+    useUIStore()
 
   const startResizing = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -50,33 +51,45 @@ export function Sidebar({ searchInputRef }: SidebarProps) {
   }
 
   return (
-    <aside
-      className="
-        relative flex flex-col shrink-0 overflow-y-auto px-2 py-2.5
-        bg-[var(--color-bg-sidebar)]
-        border-r border-[var(--color-border)]
-      "
-      style={{ width: `${sidebarWidth}px` }}
-    >
-      <SearchBar inputRef={searchInputRef} />
-      <PrimarySmartLists />
-      <div className="my-2 border-t border-[var(--color-border)]" />
-      <MyListsSection />
-      <TagsSection />
-      <CustomFiltersSection />
-      <div className="mt-auto pt-2 border-t border-[var(--color-border)]">
-        <BottomSmartLists />
-      </div>
+    <>
+      {isMobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-20 bg-black/40 md:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
+      <aside
+        className={`
+          aurora-glass rounded-2xl
+          flex-col shrink-0 overflow-y-auto overflow-x-hidden fluid-scroll px-2.5 py-3
+          ${
+            isMobileSidebarOpen
+              ? 'flex fixed inset-y-2.5 left-16 z-30 w-[min(260px,calc(100vw-84px))]'
+              : 'hidden md:flex relative'
+          }
+        `}
+        style={isMobileSidebarOpen ? undefined : { width: `${sidebarWidth}px` }}
+      >
+        <SearchBar inputRef={searchInputRef} />
+        <PrimarySmartLists />
+        <div className="my-2 border-t border-[var(--color-border)]" />
+        <MyListsSection />
+        <TagsSection />
+        <CustomFiltersSection />
+        <div className="mt-auto pt-2 border-t border-[var(--color-border)]">
+          <BottomSmartLists />
+        </div>
 
-      {/* Drag-to-resize handle */}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize sidebar"
-        onMouseDown={startResizing}
-        className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[var(--color-primary)] transition-colors"
-      />
-    </aside>
+        {/* Drag-to-resize handle (desktop only) */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          onMouseDown={startResizing}
+          className="hidden md:block absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[var(--color-primary)] transition-colors"
+        />
+      </aside>
+    </>
   )
 }
 
@@ -302,7 +315,7 @@ function MyListsSection() {
             e.preventDefault()
             if (newName.trim()) createList.mutate()
           }}
-          className="mx-1 my-1.5 p-2 rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)] space-y-2"
+          className="mx-1 my-1.5 p-2 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border)] focus-within:border-[var(--color-primary)]/40 transition-colors space-y-2"
         >
           <input
             autoFocus
@@ -336,7 +349,7 @@ function MyListsSection() {
             e.preventDefault()
             if (newName.trim()) createFolder.mutate()
           }}
-          className="mx-1 my-1.5 p-2 rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border)]"
+          className="mx-1 my-1.5 p-2 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border)] focus-within:border-[var(--color-primary)]/40 transition-colors"
         >
           <input
             autoFocus
@@ -541,9 +554,11 @@ function CustomFiltersSection() {
         <button
           type="button"
           onClick={() => setFilterModalOpen(true)}
-          className="w-full text-left p-2.5 mt-1 rounded-lg bg-[var(--color-bg-input)] border border-transparent hover:border-[var(--color-border)] text-[11.5px] leading-snug text-[var(--color-text-secondary)] transition-colors"
+          className="group w-full min-w-0 text-left px-3 py-2 mt-1 rounded-xl bg-[var(--color-bg-input)] border border-transparent hover:border-[var(--color-border)] hover:bg-[var(--color-bg-hover)]/70 text-[12px] leading-relaxed text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] whitespace-normal transition-all duration-300 ease-[var(--ease-fluid)] hover:scale-[1.01]"
         >
-          Display tasks filtered by list, date, priority, tag, and more
+          <span className="block overflow-hidden max-h-[20px] group-hover:max-h-[96px] group-focus-visible:max-h-[96px] line-clamp-1 group-hover:line-clamp-none group-focus-visible:line-clamp-none transition-all duration-300 ease-[var(--ease-fluid)]">
+            Display tasks filtered by list, date, priority, tag, and more
+          </span>
         </button>
       ) : (
         <div className="space-y-0.5">
@@ -609,7 +624,9 @@ function SidebarItem({ icon, label, isActive, onClick, badge }: SidebarItemProps
       >
         {icon}
       </span>
-      <span className="flex-1 text-left truncate">{label}</span>
+      <span className="flex-1 min-w-0 text-left whitespace-normal overflow-hidden max-h-[20px] group-hover:max-h-[72px] group-focus-visible:max-h-[72px] line-clamp-1 group-hover:line-clamp-none group-focus-visible:line-clamp-none transition-all duration-300 ease-[var(--ease-fluid)]">
+        {label}
+      </span>
       {badge !== undefined && badge > 0 && (
         <span className="text-[11.5px] text-[var(--color-text-secondary)] tabular-nums">
           {badge}

@@ -1,9 +1,11 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpDown, BarChart2, Bot, Calendar, Columns3, Flame, GanttChart, List, Settings, Timer } from 'lucide-react'
+import { ArrowUpDown, BarChart2, Bot, Calendar, Columns3, Flame, GanttChart, List, PanelLeft, Settings, Timer } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
+import { GlassSelect } from '@components/common/GlassSelect'
 import { TaskList as TaskListView } from '@components/tasks/TaskList'
 import { QuickAddBar } from '@components/tasks/QuickAddBar'
+import { GlidingTabs } from '@components/common/GlidingTabs'
 import { CalendarView } from '@components/calendar/CalendarView'
 import { HabitsView } from '@components/habits/HabitsView'
 import { PomodoroView } from '@components/pomodoro/PomodoroView'
@@ -42,6 +44,9 @@ const VIEW_MODES: { value: ViewType; label: string; icon: React.ReactNode }[] = 
 export function MainPanel() {
   const queryClient = useQueryClient()
   const quickAddInputRef = useRef<HTMLInputElement>(null)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const elasticTimerRef = useRef<number | null>(null)
+  const [elasticOffset, setElasticOffset] = useState(0)
   const {
     activeSmartListId,
     activeListId,
@@ -53,6 +58,7 @@ export function MainPanel() {
     viewType,
     setSortBy,
     setViewType,
+    toggleMobileSidebar,
   } = useUIStore()
 
   const { data: lists = [] } = useQuery<TaskList[]>({
@@ -73,15 +79,30 @@ export function MainPanel() {
     },
   })
 
+  const toolHeader = (icon: React.ReactNode, label: string) => (
+    <div className="flex items-center gap-2.5 px-4 sm:px-6 pt-5 pb-2 shrink-0 min-w-0">
+      <button
+        type="button"
+        aria-label="Toggle sidebar"
+        onClick={toggleMobileSidebar}
+        className="md:hidden icon-touch p-1.5 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] shrink-0"
+      >
+        <PanelLeft size={16} />
+      </button>
+      {icon}
+      <h1 className="text-[20px] sm:text-[24px] font-bold text-[var(--color-text-primary)] truncate">
+        {label}
+      </h1>
+    </div>
+  )
+
   if (activeToolView === 'calendar') {
     return (
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
-        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
-          <Calendar size={20} className="text-[var(--color-primary)]" />
-          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
-            Calendar
-          </h1>
-        </div>
+      <main
+      data-task-hover-card="true"
+      className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
+    >
+        {toolHeader(<Calendar size={20} className="text-[var(--color-primary)] shrink-0" />, 'Calendar')}
         <CalendarView />
       </main>
     )
@@ -89,13 +110,11 @@ export function MainPanel() {
 
   if (activeToolView === 'habits') {
     return (
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
-        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
-          <Flame size={20} className="text-[#FF9500]" />
-          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
-            Habits
-          </h1>
-        </div>
+      <main
+      data-task-hover-card="true"
+      className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
+    >
+        {toolHeader(<Flame size={20} className="text-[#FF9500] shrink-0" />, 'Habits')}
         <HabitsView />
       </main>
     )
@@ -103,13 +122,11 @@ export function MainPanel() {
 
   if (activeToolView === 'pomodoro') {
     return (
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
-        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
-          <Timer size={20} className="text-[var(--color-primary)]" />
-          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
-            Pomodoro Focus
-          </h1>
-        </div>
+      <main
+      data-task-hover-card="true"
+      className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
+    >
+        {toolHeader(<Timer size={20} className="text-[var(--color-primary)] shrink-0" />, 'Pomodoro Focus')}
         <PomodoroView />
       </main>
     )
@@ -117,13 +134,11 @@ export function MainPanel() {
 
   if (activeToolView === 'stats') {
     return (
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
-        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
-          <BarChart2 size={20} className="text-[var(--color-accent)]" />
-          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
-            Statistics
-          </h1>
-        </div>
+      <main
+      data-task-hover-card="true"
+      className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
+    >
+        {toolHeader(<BarChart2 size={20} className="text-[var(--color-accent)] shrink-0" />, 'Statistics')}
         <StatsPage />
       </main>
     )
@@ -131,13 +146,11 @@ export function MainPanel() {
 
   if (activeToolView === 'ai-planner') {
     return (
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
-        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
-          <Bot size={20} className="text-[var(--color-accent)]" />
-          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
-            AI Planner
-          </h1>
-        </div>
+      <main
+      data-task-hover-card="true"
+      className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
+    >
+        {toolHeader(<Bot size={20} className="text-[var(--color-accent)] shrink-0" />, 'AI Planner')}
         <AIPlannerView />
       </main>
     )
@@ -145,13 +158,11 @@ export function MainPanel() {
 
   if (activeToolView === 'settings') {
     return (
-      <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
-        <div className="flex items-center gap-2.5 px-6 pt-5 pb-2 shrink-0">
-          <Settings size={20} className="text-[var(--color-primary)]" />
-          <h1 className="text-[24px] font-bold text-[var(--color-text-primary)]">
-            Settings
-          </h1>
-        </div>
+      <main
+      data-task-hover-card="true"
+      className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
+    >
+        {toolHeader(<Settings size={20} className="text-[var(--color-primary)] shrink-0" />, 'Settings')}
         <SettingsView />
       </main>
     )
@@ -184,10 +195,21 @@ export function MainPanel() {
   }
 
   return (
-    <main className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--color-bg-surface)]">
+    <main
+      data-task-hover-card="true"
+      className="aurora-glass rounded-2xl flex flex-col flex-1 min-w-0 overflow-hidden"
+    >
       {/* Panel header */}
-      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2.5 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 pt-4 pb-2.5 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            aria-label="Toggle sidebar"
+            onClick={toggleMobileSidebar}
+            className="md:hidden icon-touch p-1.5 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] shrink-0"
+          >
+            <PanelLeft size={16} />
+          </button>
           {(activeList || activeCustomFilter) && !trimmedSearch && (
             <span
               className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -196,55 +218,35 @@ export function MainPanel() {
               }}
             />
           )}
-          <h1 className="text-[20px] font-semibold tracking-tight text-[var(--color-text-primary)] truncate">
+          <h1 className="text-[18px] sm:text-[20px] font-semibold tracking-tight text-[var(--color-text-primary)] truncate">
             {title}
           </h1>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* View mode switcher */}
+          {/* Gliding view mode switcher */}
           {!trimmedSearch && (
-            <div className="flex items-center rounded-lg border border-[var(--color-border)] p-0.5 bg-[var(--color-bg-app)]">
-              {VIEW_MODES.map((mode) => (
-                <button
-                  key={mode.value}
-                  type="button"
-                  title={mode.label}
-                  aria-label={`${mode.label} view`}
-                  onClick={() => handleViewChange(mode.value)}
-                  className={`icon-touch flex items-center gap-1 px-2 py-1 rounded-md text-[12px] font-medium transition-colors ${
-                    viewType === mode.value
-                      ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)]'
-                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-                  }`}
-                >
-                  {mode.icon}
-                  <span className="hidden sm:inline">{mode.label}</span>
-                </button>
-              ))}
-            </div>
+            <GlidingTabs
+              value={viewType}
+              onChange={(val) => handleViewChange(val as ViewType)}
+              options={VIEW_MODES.map((m) => ({
+                value: m.value,
+                label: m.label,
+                icon: m.icon,
+              }))}
+            />
           )}
 
           {/* Sort selector */}
           {viewType === 'list' && (
-            <div className="flex items-center gap-1 rounded-lg border border-[var(--color-border)] px-2 py-1 bg-[var(--color-bg-app)] hover:border-[var(--color-text-secondary)]/40 transition-colors">
+            <div className="flex items-center gap-1.5">
               <ArrowUpDown size={12} className="text-[var(--color-text-secondary)] shrink-0" />
-              <select
-                aria-label="Sort tasks"
+              <GlassSelect
+                ariaLabel="Sort tasks"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as TaskSortBy)}
-                className="bg-transparent text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] cursor-pointer outline-none"
-              >
-                {SORT_OPTIONS.map((opt) => (
-                  <option
-                    key={opt.value}
-                    value={opt.value}
-                    className="bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
-                  >
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                options={SORT_OPTIONS}
+                onChange={(val) => setSortBy(val as TaskSortBy)}
+              />
             </div>
           )}
         </div>
@@ -253,16 +255,27 @@ export function MainPanel() {
       {/* Quick-add bar — pinned at the top like TickTick */}
       <QuickAddBar inputRef={quickAddInputRef} />
 
-      {/* Content — clicking blank space or empty state focuses quick-add */}
+      {/* Content with elastic pull overscroll */}
       <div
-        className="flex-1 overflow-y-auto px-4"
-        onClick={(e) => {
-          const target = e.target as HTMLElement
-          if (e.target === e.currentTarget || target.closest('[data-blank-area="true"]')) {
-            quickAddInputRef.current?.focus()
-          }
+        ref={scrollContainerRef}
+        onWheel={(e) => {
+          const el = scrollContainerRef.current
+          if (!el) return
+          const atTop = el.scrollTop <= 0 && e.deltaY < 0
+          const atBottom =
+            el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0
+          if (!atTop && !atBottom) return
+          const delta = Math.max(-18, Math.min(18, -e.deltaY * 0.14))
+          setElasticOffset(delta)
+          if (elasticTimerRef.current) window.clearTimeout(elasticTimerRef.current)
+          elasticTimerRef.current = window.setTimeout(() => setElasticOffset(0), 140)
         }}
+        className="flex-1 overflow-y-auto px-4 fluid-scroll"
       >
+        <div
+          className="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{ transform: `translateY(${elasticOffset}px)` }}
+        >
         {trimmedSearch ? (
           <TaskListView searchQuery={trimmedSearch} />
         ) : activeTag ? (
@@ -274,6 +287,7 @@ export function MainPanel() {
         ) : activeListId !== null ? (
           <TaskListView listId={activeListId} />
         ) : null}
+        </div>
       </div>
     </main>
   )

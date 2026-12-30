@@ -15,6 +15,8 @@ import {
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
+import { GlassSelect } from '@components/common/GlassSelect'
+import { GlassDatePicker, GlassTimePicker } from '@components/common/GlassDateTimePicker'
 import type { Priority, Task, TaskList, UpdateTaskInput } from '@/types'
 
 interface TaskDetailProps {
@@ -189,13 +191,10 @@ export function TaskDetail({ taskId }: TaskDetailProps) {
       <div className="px-4 py-2 space-y-1 border-b border-[var(--color-border)]">
         <MetaRow icon={<Calendar size={14} />} label="Due date">
           <div className="flex items-center gap-1.5">
-            <input
-              type="date"
+            <GlassDatePicker
+              ariaLabel="Due date"
               value={task.dueDate ?? ''}
-              onChange={(e) =>
-                updateTask.mutate({ dueDate: e.target.value || undefined })
-              }
-              className="bg-transparent text-[13px] text-[var(--color-text-primary)] border border-[var(--color-border)] rounded px-2 py-1"
+              onChange={(val) => updateTask.mutate({ dueDate: val || undefined })}
             />
             {task.dueDate && (
               <button
@@ -210,65 +209,43 @@ export function TaskDetail({ taskId }: TaskDetailProps) {
         </MetaRow>
 
         <MetaRow icon={<Clock size={14} />} label="Time">
-          <input
-            type="time"
+          <GlassTimePicker
+            ariaLabel="Due time"
             value={task.dueTime ?? ''}
-            onChange={(e) =>
-              updateTask.mutate({ dueTime: e.target.value || undefined })
-            }
-            className="bg-transparent text-[13px] text-[var(--color-text-primary)] border border-[var(--color-border)] rounded px-2 py-1"
+            onChange={(val) => updateTask.mutate({ dueTime: val || undefined })}
           />
         </MetaRow>
 
         <MetaRow icon={<Repeat size={14} />} label="Repeat">
-          <select
+          <GlassSelect
+            ariaLabel="Repeat schedule"
             value={task.recurrenceRule ?? ''}
-            onChange={(e) =>
-              updateTask.mutate({ recurrenceRule: e.target.value || undefined })
-            }
-            className="bg-[var(--color-bg-surface)] text-[13px] text-[var(--color-text-primary)] border border-[var(--color-border)] rounded px-2 py-1"
-          >
-            {REPEAT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            options={REPEAT_OPTIONS}
+            onChange={(val) => updateTask.mutate({ recurrenceRule: val || undefined })}
+          />
         </MetaRow>
 
         <MetaRow icon={<Flag size={14} />} label="Priority">
-          <select
+          <GlassSelect
+            ariaLabel="Task priority"
             value={task.priority}
-            onChange={(e) =>
-              updateTask.mutate({ priority: e.target.value as Priority })
-            }
-            className="bg-[var(--color-bg-surface)] text-[13px] text-[var(--color-text-primary)] border border-[var(--color-border)] rounded px-2 py-1"
-          >
-            {PRIORITY_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            options={PRIORITY_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+            onChange={(val) => updateTask.mutate({ priority: val as Priority })}
+          />
         </MetaRow>
 
         <MetaRow icon={<FolderKanban size={14} />} label="List">
-          <select
-            value={task.listId ?? ''}
-            onChange={(e) =>
-              updateTask.mutate({
-                listId: e.target.value ? Number(e.target.value) : undefined,
-              })
+          <GlassSelect
+            ariaLabel="Task list"
+            value={task.listId ? String(task.listId) : ''}
+            options={[
+              { value: '', label: 'Inbox' },
+              ...lists.map((l) => ({ value: String(l.id), label: l.name })),
+            ]}
+            onChange={(val) =>
+              updateTask.mutate({ listId: val ? Number(val) : undefined })
             }
-            className="bg-[var(--color-bg-surface)] text-[13px] text-[var(--color-text-primary)] border border-[var(--color-border)] rounded px-2 py-1"
-          >
-            <option value="">Inbox</option>
-            {lists.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
+          />
         </MetaRow>
 
         {/* Tags */}

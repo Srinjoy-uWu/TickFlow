@@ -4,6 +4,7 @@ import { Check, Flame, Plus, Trash2 } from 'lucide-react'
 import { format, subDays } from 'date-fns'
 import { toast } from 'sonner'
 import { calculateHabitStreak } from '@lib/statsUtils'
+import { GlassSelect } from '@components/common/GlassSelect'
 import type { HabitFrequency, HabitWithLogs } from '@/types'
 
 const HABIT_ICONS = ['💧', '🏃', '📚', '🧘', '💪', '🥗', '✍️', '😴']
@@ -90,15 +91,17 @@ export function HabitsView() {
               className="sm:col-span-2 px-3 py-1.5 rounded-lg bg-[var(--color-bg-surface)] border border-[var(--color-border)] text-[13px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-primary)]"
             />
             <div className="flex items-center gap-2">
-              <select
+              <GlassSelect
+                ariaLabel="Habit frequency"
                 value={frequency}
-                onChange={(e) => setFrequency(e.target.value as HabitFrequency)}
-                className="flex-1 px-2.5 py-1.5 rounded-lg bg-[var(--color-bg-surface)] border border-[var(--color-border)] text-[13px] text-[var(--color-text-primary)]"
-              >
-                <option value="daily">Daily</option>
-                <option value="weekdays">Weekdays</option>
-                <option value="weekends">Weekends</option>
-              </select>
+                onChange={(val) => setFrequency(val as HabitFrequency)}
+                className="flex-1"
+                options={[
+                  { value: 'daily', label: 'Daily' },
+                  { value: 'weekdays', label: 'Weekdays' },
+                  { value: 'weekends', label: 'Weekends' },
+                ]}
+              />
               <input
                 type="number"
                 min={1}

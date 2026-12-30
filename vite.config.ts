@@ -1,41 +1,29 @@
-import { defineConfig } from 'electron-vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from 'tailwindcss'
 import { resolve } from 'path'
 
 export default defineConfig({
-  main: {
-    build: {
-      rollupOptions: {
-        external: ['better-sqlite3'],
-      },
-    },
-    resolve: {
-      alias: {
-        '@main': resolve('electron/main'),
-      },
+  plugins: [react()],
+  clearScreen: false,
+  server: {
+    port: 5173,
+    strictPort: true,
+  },
+  css: {
+    postcss: {
+      plugins: [tailwindcss()],
     },
   },
-  preload: {
-    plugins: [],
-  },
-  renderer: {
-    plugins: [react()],
-    css: {
-      postcss: {
-        plugins: [tailwindcss()],
-      },
-    },
-    resolve: {
-      alias: {
-        '@': resolve('src'),
-        '@components': resolve('src/components'),
-        '@hooks': resolve('src/hooks'),
-        '@stores': resolve('src/stores'),
-        '@lib': resolve('src/lib'),
-        '@types': resolve('src/types'),
-        '@styles': resolve('src/styles'),
-      },
+  resolve: {
+    alias: {
+      '@': resolve(__dirname, 'src'),
+      '@components': resolve(__dirname, 'src/components'),
+      '@hooks': resolve(__dirname, 'src/hooks'),
+      '@stores': resolve(__dirname, 'src/stores'),
+      '@lib': resolve(__dirname, 'src/lib'),
+      '@types': resolve(__dirname, 'src/types'),
+      '@styles': resolve(__dirname, 'src/styles'),
     },
   },
 })

@@ -1,6 +1,11 @@
 import { create } from 'zustand'
+import { flushSync } from 'react-dom'
 import type { ActiveToolView, SmartListId, Theme, ViewType } from '@/types'
 import type { TaskSortBy } from '@lib/taskUtils'
+
+export type CardKey = 'sidebar' | 'main' | 'detail'
+const CARD_ORDER_KEY = 'tickflow:card-order'
+const DEFAULT_CARD_ORDER: CardKey[] = ['sidebar', 'main', 'detail']
 
 const THEME_STORAGE_KEY = 'tickflow:theme'
 const ACCENT_STORAGE_KEY = 'tickflow:accent-color'
@@ -10,6 +15,7 @@ const NOTIFICATIONS_KEY = 'tickflow:notifications'
 const SOUND_KEY = 'tickflow:sound'
 const MINIMIZE_TO_TRAY_KEY = 'tickflow:minimize-to-tray'
 const LAUNCH_ON_STARTUP_KEY = 'tickflow:launch-on-startup'
+const SNOW_ENABLED_KEY = 'tickflow:snow-enabled'
 const SIDEBAR_WIDTH_KEY = 'tickflow:sidebar-width'
 const DEFAULT_SIDEBAR_WIDTH = 240
 const MIN_SIDEBAR_WIDTH = 180
@@ -40,6 +46,25 @@ function saveStorage(key: string, value: string) {
   } catch {
     // Ignore storage errors
   }
+}
+
+function loadStoredCardOrder(): CardKey[] {
+  try {
+    const raw = localStorage.getItem(CARD_ORDER_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown
+      if (
+        Array.isArray(parsed) &&
+        parsed.length === 3 &&
+        ['sidebar', 'main', 'detail'].every((k) => parsed.includes(k))
+      ) {
+        return parsed as CardKey[]
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_CARD_ORDER
 }
 
 function loadStoredTheme(): Theme {
@@ -76,7 +101,9 @@ interface UIState {
   selectedTaskId: number | null
   isQuickAddOpen: boolean
   isFilterModalOpen: boolean
+  isMobileSidebarOpen: boolean
   sidebarWidth: number
+  cardOrder: CardKey[]
   theme: Theme
   accentColor: string
   defaultSmartList: SmartListId
@@ -85,6 +112,7 @@ interface UIState {
   soundEnabled: boolean
   minimizeToTray: boolean
   launchOnStartup: boolean
+  snowEnabled: boolean
 
   setActiveSmartList: (id: SmartListId) => void
   setActiveList: (id: number, viewType?: ViewType) => void
@@ -97,7 +125,10 @@ interface UIState {
   setSelectedTask: (id: number | null) => void
   setQuickAddOpen: (open: boolean) => void
   setFilterModalOpen: (open: boolean) => void
+  setMobileSidebarOpen: (open: boolean) => void
+  toggleMobileSidebar: () => void
   setSidebarWidth: (width: number) => void
+  setCardOrder: (order: CardKey[]) => void
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
   setAccentColor: (hex: string) => void
@@ -107,6 +138,8 @@ interface UIState {
   setSoundEnabled: (enabled: boolean) => void
   setMinimizeToTray: (enabled: boolean) => void
   setLaunchOnStartup: (enabled: boolean) => void
+  setSnowEnabled: (enabled: boolean) => void
+  toggleSnow: () => void
 }
 
 const initialSmartList = loadStoredString(DEFAULT_SMART_LIST_KEY, 'today') as SmartListId
@@ -124,7 +157,9 @@ export const useUIStore = create<UIState>((set) => ({
   selectedTaskId: null,
   isQuickAddOpen: false,
   isFilterModalOpen: false,
+  isMobileSidebarOpen: false,
   sidebarWidth: loadStoredSidebarWidth(),
+  cardOrder: loadStoredCardOrder(),
   theme: loadStoredTheme(),
   accentColor: loadStoredString(ACCENT_STORAGE_KEY, '#4772FA'),
   defaultSmartList: initialSmartList,
@@ -133,6 +168,7 @@ export const useUIStore = create<UIState>((set) => ({
   soundEnabled: loadStoredBoolean(SOUND_KEY, true),
   minimizeToTray: loadStoredBoolean(MINIMIZE_TO_TRAY_KEY, true),
   launchOnStartup: loadStoredBoolean(LAUNCH_ON_STARTUP_KEY, false),
+  snowEnabled: loadStoredBoolean(SNOW_ENABLED_KEY, true),
 
   setActiveSmartList: (id) =>
     set({
@@ -143,6 +179,7 @@ export const useUIStore = create<UIState>((set) => ({
       activeToolView: null,
       searchQuery: '',
       selectedTaskId: null,
+      isMobileSidebarOpen: false,
     }),
 
   setActiveList: (id, viewType = 'list') =>
@@ -155,6 +192,7 @@ export const useUIStore = create<UIState>((set) => ({
       viewType,
       searchQuery: '',
       selectedTaskId: null,
+      isMobileSidebarOpen: false,
     }),
 
   setActiveTag: (tag) =>
@@ -166,6 +204,7 @@ export const useUIStore = create<UIState>((set) => ({
       activeToolView: null,
       searchQuery: '',
       selectedTaskId: null,
+      isMobileSidebarOpen: false,
     }),
 
   setActiveCustomFilter: (id) =>
@@ -177,6 +216,7 @@ export const useUIStore = create<UIState>((set) => ({
       activeToolView: null,
       searchQuery: '',
       selectedTaskId: null,
+      isMobileSidebarOpen: false,
     }),
 
   setActiveToolView: (view) =>
@@ -188,6 +228,7 @@ export const useUIStore = create<UIState>((set) => ({
       activeCustomFilterId: null,
       searchQuery: '',
       selectedTaskId: null,
+      isMobileSidebarOpen: false,
     }),
 
   setSearchQuery: (query) =>
@@ -208,6 +249,12 @@ export const useUIStore = create<UIState>((set) => ({
   setFilterModalOpen: (open) =>
     set({ isFilterModalOpen: open }),
 
+  setMobileSidebarOpen: (open) =>
+    set({ isMobileSidebarOpen: open }),
+
+  toggleMobileSidebar: () =>
+    set((state) => ({ isMobileSidebarOpen: !state.isMobileSidebarOpen })),
+
   setSidebarWidth: (width) => {
     const clamped = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width))
     try {
@@ -218,21 +265,37 @@ export const useUIStore = create<UIState>((set) => ({
     set({ sidebarWidth: clamped })
   },
 
+  setCardOrder: (cardOrder) => {
+    saveStorage(CARD_ORDER_KEY, JSON.stringify(cardOrder))
+    set({ cardOrder })
+  },
+
   setTheme: (theme) => {
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme)
-    } catch {
-      // Ignore storage errors
-    }
+    saveStorage(THEME_STORAGE_KEY, theme)
     set({ theme })
   },
 
-  toggleTheme: () =>
-    set((state) => {
-      const next: Theme = state.theme === 'dark' ? 'light' : 'dark'
-      saveStorage(THEME_STORAGE_KEY, next)
-      return { theme: next }
-    }),
+  toggleTheme: () => {
+    const current = useUIStore.getState().theme
+    const next: Theme = current === 'dark' ? 'light' : 'dark'
+    saveStorage(THEME_STORAGE_KEY, next)
+
+    const applyTheme = () => {
+      document.documentElement.classList.toggle('dark', next === 'dark')
+      flushSync(() => {
+        set({ theme: next })
+      })
+    }
+
+    const docWithVT = document as Document & {
+      startViewTransition?: (cb: () => void) => void
+    }
+    if (typeof docWithVT.startViewTransition === 'function') {
+      docWithVT.startViewTransition(applyTheme)
+    } else {
+      applyTheme()
+    }
+  },
 
   setAccentColor: (hex) => {
     saveStorage(ACCENT_STORAGE_KEY, hex)
@@ -268,4 +331,16 @@ export const useUIStore = create<UIState>((set) => ({
     saveStorage(LAUNCH_ON_STARTUP_KEY, String(enabled))
     set({ launchOnStartup: enabled })
   },
+
+  setSnowEnabled: (enabled) => {
+    saveStorage(SNOW_ENABLED_KEY, String(enabled))
+    set({ snowEnabled: enabled })
+  },
+
+  toggleSnow: () =>
+    set((state) => {
+      const next = !state.snowEnabled
+      saveStorage(SNOW_ENABLED_KEY, String(next))
+      return { snowEnabled: next }
+    }),
 }))

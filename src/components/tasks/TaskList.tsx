@@ -137,13 +137,17 @@ function CompletedSection({ tasks }: { tasks: Task[] }) {
         </span>
       </button>
 
-      {isOpen && (
-        <div className="mt-1 space-y-0.5 animate-fade-scale">
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isOpen ? 'grid-rows-[1fr] opacity-100 mt-1' : 'grid-rows-[0fr] opacity-0'
+        }`}
+      >
+        <div className="overflow-hidden space-y-0.5">
           {tasks.map((task) => (
             <TaskItem key={task.id} task={task} />
           ))}
         </div>
-      )}
+      </div>
     </div>
   )
 }

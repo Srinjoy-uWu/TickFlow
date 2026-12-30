@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Pause, RotateCcw, SkipForward, Volume2, VolumeX, PictureInPicture2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
+import { GlassSelect } from '@components/common/GlassSelect'
+import { GlidingTabs } from '@components/common/GlidingTabs'
 import type { PomodoroSession, Task } from '@/types'
 
 type TimerMode = 'focus' | 'short_break' | 'long_break'
@@ -173,27 +175,20 @@ export function PomodoroView() {
     <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col items-center">
       {/* Mode selector + Floating Mini Widget button */}
       <div className="flex items-center gap-3 mb-8 flex-wrap justify-center">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--color-bg-app)] border border-[var(--color-border)]">
-          {(Object.keys(MODE_CONFIG) as TimerMode[]).map((key) => (
-            <button
-              key={key}
-              onClick={() => switchMode(key)}
-              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-                mode === key
-                  ? 'bg-[var(--color-bg-surface)] text-[var(--color-primary)]'
-                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-              }`}
-            >
-              {MODE_CONFIG[key].label}
-            </button>
-          ))}
-        </div>
+        <GlidingTabs
+          value={mode}
+          onChange={(val) => switchMode(val as TimerMode)}
+          options={(Object.keys(MODE_CONFIG) as TimerMode[]).map((key) => ({
+            value: key,
+            label: MODE_CONFIG[key].label,
+          }))}
+        />
 
         <button
           type="button"
           onClick={() => window.api.widgets.openPomodoro()}
-          title="Pop out floating mini timer"
-          className="icon-touch inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-app)] text-[12.5px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
+          title="Toggle floating Pomodoro timer widget (pin to top)"
+          className="icon-touch inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-input)] text-[12.5px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
         >
           <PictureInPicture2 size={14} />
           <span>Mini Widget</span>
@@ -224,76 +219,76 @@ export function PomodoroView() {
             className="transition-all duration-500"
           />
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[44px] font-bold tracking-tight text-[var(--color-text-primary)] tabular-nums">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5">
+          <span className="text-[44px] leading-none font-bold tracking-tight text-[var(--color-text-primary)] tabular-nums">
             {mins}:{secs}
           </span>
-          <span className="text-[12px] uppercase tracking-widest text-[var(--color-text-secondary)]">
+          <span className="text-[11.5px] font-semibold uppercase tracking-[0.2em] text-[var(--color-text-secondary)]">
             {MODE_CONFIG[mode].label}
           </span>
         </div>
       </div>
 
       {/* Controls */}
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex items-center gap-3.5 mb-6">
         <button
           aria-label="Reset timer"
           onClick={handleReset}
-          className="p-2.5 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
+          className="icon-touch p-2.5 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
         >
-          <RotateCcw size={18} />
+          <RotateCcw size={16} />
         </button>
 
         <button
           onClick={handleToggleRun}
-          className="inline-flex items-center gap-2 px-7 py-2.5 rounded-full text-[14px] font-semibold text-white shadow-sm transition-transform active:scale-95"
+          className="icon-touch inline-flex items-center gap-2 px-8 py-3 rounded-full text-[15px] font-semibold text-white"
           style={{ backgroundColor: MODE_CONFIG[mode].color }}
         >
-          {isRunning ? <Pause size={18} /> : <Play size={18} />}
+          <span key={String(isRunning)} className="animate-icon-blur flex items-center justify-center">
+            {isRunning ? <Pause size={18} /> : <Play size={18} />}
+          </span>
           {isRunning ? 'Pause' : 'Start'}
         </button>
 
         <button
           aria-label="Skip to next mode"
           onClick={() => switchMode(mode === 'focus' ? 'short_break' : 'focus')}
-          className="p-2.5 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
+          className="icon-touch p-2.5 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
         >
-          <SkipForward size={18} />
+          <SkipForward size={16} />
         </button>
       </div>
 
       {/* Task linker + Ambient sound */}
       <div className="w-full max-w-md grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
-        <select
-          aria-label="Link task to focus session"
-          value={selectedTaskId ?? ''}
-          onChange={(e) => setSelectedTaskId(e.target.value ? Number(e.target.value) : null)}
-          className="px-3 py-2 rounded-lg bg-[var(--color-bg-app)] border border-[var(--color-border)] text-[13px] text-[var(--color-text-primary)]"
-        >
-          <option value="">No linked task</option>
-          {activeTasks.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title}
-            </option>
-          ))}
-        </select>
+        <GlassSelect
+          ariaLabel="Link task to focus session"
+          value={selectedTaskId ? String(selectedTaskId) : ''}
+          onChange={(val) => setSelectedTaskId(val ? Number(val) : null)}
+          className="w-full"
+          options={[
+            { value: '', label: 'No linked task' },
+            ...activeTasks.map((t) => ({ value: String(t.id), label: t.title })),
+          ]}
+        />
 
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--color-bg-app)] border border-[var(--color-border)]">
+        <div className="flex items-center gap-2">
           {ambient === 'off' ? (
             <VolumeX size={15} className="text-[var(--color-text-secondary)] shrink-0" />
           ) : (
             <Volume2 size={15} className="text-[var(--color-primary)] shrink-0" />
           )}
-          <select
-            aria-label="Ambient focus sound"
+          <GlassSelect
+            ariaLabel="Ambient focus sound"
             value={ambient}
-            onChange={(e) => setAmbient(e.target.value as AmbientSound)}
-            className="flex-1 bg-transparent text-[13px] text-[var(--color-text-primary)] outline-none"
-          >
-            <option value="off" className="bg-[var(--color-bg-surface)]">Ambient: Off</option>
-            <option value="white" className="bg-[var(--color-bg-surface)]">White Noise</option>
-            <option value="brown" className="bg-[var(--color-bg-surface)]">Deep Rain / Brown</option>
-          </select>
+            onChange={(val) => setAmbient(val as AmbientSound)}
+            className="flex-1"
+            options={[
+              { value: 'off', label: 'Ambient: Off' },
+              { value: 'white', label: 'White Noise' },
+              { value: 'brown', label: 'Deep Rain / Brown' },
+            ]}
+          />
         </div>
       </div>
 

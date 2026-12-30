@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Flag, Calendar as CalendarIcon, Repeat, Sun, Trash2, CheckCircle2, CalendarPlus } from 'lucide-react'
+import { Flag, Calendar as CalendarIcon, Repeat, Sun, Trash2, CheckCircle2, CalendarPlus, XCircle } from 'lucide-react'
 import { addDays, format } from 'date-fns'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
@@ -24,6 +24,9 @@ export function TaskItem({ task }: TaskItemProps) {
   const selectedTaskId = useUIStore((state) => state.selectedTaskId)
   const isSelected = selectedTaskId === task.id
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
+  const [isExiting, setIsExiting] = useState(false)
+  const [actionState, setActionState] = useState<'idle' | 'complete' | 'wontdo' | 'discard'>('idle')
+  const hasFocus = selectedTaskId !== null
 
   useEffect(() => {
     if (!contextMenu) return
@@ -87,10 +90,37 @@ export function TaskItem({ task }: TaskItemProps) {
     },
   })
 
-  const handleCheckboxClick = (e: React.MouseEvent) => { e.stopPropagation(); toggleComplete.mutate() }
+  const handleCheckboxClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!task.completed) {
+      setActionState('complete')
+      setIsExiting(true)
+      window.setTimeout(() => {
+        toggleComplete.mutate()
+      }, 280)
+    } else {
+      toggleComplete.mutate()
+    }
+  }
+  const handleWontDo = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setActionState('wontdo')
+    setIsExiting(true)
+    window.setTimeout(() => {
+      if (!task.completed) toggleComplete.mutate()
+      else deleteTask.mutate()
+    }, 280)
+  }
   const handleScheduleToday = (e: React.MouseEvent) => { e.stopPropagation(); updateTask.mutate({ dueDate: format(new Date(), 'yyyy-MM-dd') }) }
   const handleCyclePriority  = (e: React.MouseEvent) => { e.stopPropagation(); updateTask.mutate({ priority: getNextPriority(task.priority) }) }
-  const handleDelete         = (e: React.MouseEvent) => { e.stopPropagation(); deleteTask.mutate() }
+  const handleDelete         = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setActionState('discard')
+    setIsExiting(true)
+    window.setTimeout(() => {
+      deleteTask.mutate()
+    }, 260)
+  }
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -111,12 +141,24 @@ export function TaskItem({ task }: TaskItemProps) {
         onContextMenu={handleContextMenu}
         onKeyDown={(e) => e.key === 'Enter' && setSelectedTask(task.id)}
         className={`
-          task-row group flex items-center gap-2 px-3
-          min-h-[46px] rounded-lg cursor-pointer
-          transition-all duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]
-          ${isSelected
-            ? 'bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30'
-            : 'border border-transparent hover:bg-[var(--color-bg-hover)]'
+          task-row group flex items-center gap-2 px-3 overflow-hidden
+          transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+          ${
+            isExiting
+              ? 'max-h-0 min-h-0 py-0 my-0 opacity-0 scale-[0.95] border-0 pointer-events-none'
+              : 'min-h-[46px] max-h-24 rounded-xl cursor-pointer'
+          }
+          ${!isExiting && actionState === 'wontdo'
+            ? 'bg-rose-500/15 border border-rose-500/40'
+            : !isExiting && actionState === 'discard'
+            ? 'bg-slate-400/15 border border-slate-400/30'
+            : !isExiting && isSelected
+            ? 'scale-[1.01] z-10 shadow-md bg-[var(--color-primary-light)] border border-[var(--color-primary)]/40 opacity-100'
+            : !isExiting && hasFocus
+            ? 'scale-[0.985] opacity-70 blur-[0.8px] hover:blur-0 hover:opacity-100 hover:scale-100 border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08]'
+            : !isExiting
+            ? 'border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] opacity-90 hover:opacity-100'
+            : ''
           }
         `}
       >
@@ -130,7 +172,8 @@ export function TaskItem({ task }: TaskItemProps) {
 
         {/* Checkbox */}
         <Checkbox
-          checked={task.completed}
+          checked={task.completed || actionState === 'complete'}
+          actionState={actionState}
           priority={task.priority}
           onClick={handleCheckboxClick}
         />
@@ -140,7 +183,7 @@ export function TaskItem({ task }: TaskItemProps) {
           <span
             className={`
               block text-[13.5px] leading-snug truncate transition-colors duration-200
-              ${task.completed
+              ${(task.completed || actionState === 'complete' || actionState === 'wontdo')
                 ? 'line-through text-[var(--color-text-secondary)]'
                 : 'text-[var(--color-text-primary)]'
               }
@@ -180,9 +223,15 @@ export function TaskItem({ task }: TaskItemProps) {
           )}
         </div>
 
-        {/* Hover quick-actions */}
+        {/* Quick-actions — subtly visible, brighter on hover or when selected */}
         {!task.completed && (
-          <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+          <div
+            className={`flex items-center gap-0.5 shrink-0 transition-opacity duration-200 ${
+              isSelected
+                ? 'opacity-100'
+                : 'opacity-45 group-hover:opacity-100'
+            }`}
+          >
             <QuickActionBtn
               aria-label="Schedule for today"
               title="Schedule for Today"
@@ -200,10 +249,18 @@ export function TaskItem({ task }: TaskItemProps) {
               <Flag size={13} />
             </QuickActionBtn>
             <QuickActionBtn
-              aria-label="Delete task"
-              title="Delete Task"
+              aria-label="Won't do"
+              title="Won't Do"
+              onClick={handleWontDo}
+              hoverColor="hover:text-rose-500"
+            >
+              <XCircle size={13} />
+            </QuickActionBtn>
+            <QuickActionBtn
+              aria-label="Discard task"
+              title="Discard Task"
               onClick={handleDelete}
-              hoverColor="hover:text-[var(--color-overdue)]"
+              hoverColor="hover:text-slate-400"
             >
               <Trash2 size={13} />
             </QuickActionBtn>
@@ -320,6 +377,7 @@ function QuickActionBtn({ hoverColor, children, ...rest }: QuickActionBtnProps) 
 
 interface CheckboxProps {
   checked: boolean
+  actionState: 'idle' | 'complete' | 'wontdo' | 'discard'
   priority: Priority
   onClick: (e: React.MouseEvent) => void
 }
@@ -331,26 +389,62 @@ const CHECKBOX_BORDER: Record<Priority, string> = {
   high:   'border-[var(--color-priority-high)]',
 }
 
-function Checkbox({ checked, priority, onClick }: CheckboxProps) {
+function Checkbox({ checked, actionState, priority, onClick }: CheckboxProps) {
+  const isWontDo = actionState === 'wontdo'
+  const isDiscard = actionState === 'discard'
+
   return (
     <button
       aria-label={checked ? 'Mark incomplete' : 'Mark complete'}
       onClick={onClick}
       className={`
         shrink-0 w-[18px] h-[18px] rounded-[5px] border-[1.8px] flex items-center justify-center
-        transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]
+        transition-all duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]
         active:scale-90 hover:scale-110
-        ${checked
-          ? 'bg-[var(--color-success)] border-[var(--color-success)]'
+        ${isWontDo
+          ? 'bg-rose-500 border-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.22)]'
+          : isDiscard
+          ? 'bg-slate-400/20 border-slate-400 shadow-[0_0_0_4px_rgba(148,163,184,0.20)]'
+          : checked
+          ? 'bg-[var(--color-success)] border-[var(--color-success)] shadow-[0_0_0_4px_rgba(52,199,89,0.22)]'
           : `${CHECKBOX_BORDER[priority]} hover:border-[var(--color-success)]`
         }
       `}
     >
-      {checked && (
-        <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-          <path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      {isWontDo ? (
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+          <path
+            d="M2 2L8 8"
+            stroke="white"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeDasharray={24}
+            style={{ animation: 'drawStroke 220ms var(--ease-fluid) forwards' }}
+          />
+          <path
+            d="M8 2L2 8"
+            stroke="white"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeDasharray={24}
+            style={{ animation: 'drawStroke 220ms var(--ease-fluid) 80ms backwards' }}
+          />
         </svg>
-      )}
+      ) : isDiscard ? (
+        <span className="w-2 h-2 rounded-full bg-slate-400 animate-pulse" />
+      ) : checked ? (
+        <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+          <path
+            d="M1 4L3.5 6.5L9 1"
+            stroke="white"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={24}
+            style={{ animation: 'drawStroke 260ms var(--ease-fluid) forwards' }}
+          />
+        </svg>
+      ) : null}
     </button>
   )
 }

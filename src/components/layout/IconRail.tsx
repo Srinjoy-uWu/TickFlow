@@ -1,3 +1,4 @@
+import { useState, useRef, useEffect } from 'react'
 import {
   CheckSquare,
   Calendar,
@@ -10,6 +11,9 @@ import {
   Moon,
   Settings,
   PictureInPicture2,
+  Snowflake,
+  AlarmClock,
+  ListTodo,
 } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
 
@@ -21,8 +25,36 @@ interface IconRailProps {
  * Far-left 48px vertical icon rail matching TickTick's Windows desktop layout.
  */
 export function IconRail({ onFocusSearch }: IconRailProps) {
-  const { activeToolView, setActiveToolView, setActiveSmartList, theme, toggleTheme } =
-    useUIStore()
+  const {
+    activeToolView,
+    setActiveToolView,
+    setActiveSmartList,
+    theme,
+    toggleTheme,
+    snowEnabled,
+    toggleSnow,
+  } = useUIStore()
+
+  const [widgetMenuOpen, setWidgetMenuOpen] = useState(false)
+  const widgetMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!widgetMenuOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!widgetMenuRef.current?.contains(e.target as Node)) {
+        setWidgetMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setWidgetMenuOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [widgetMenuOpen])
 
   const isTasksActive = activeToolView === null
 
@@ -30,8 +62,8 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
     <nav
       aria-label="Primary modules"
       className="
+        aurora-glass rounded-2xl
         flex flex-col items-center justify-between w-12 shrink-0 py-3
-        bg-[var(--color-bg-rail)] border-r border-[var(--color-border)]
       "
     >
       {/* Top: App badge + module icons */}
@@ -88,15 +120,62 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
         </RailButton>
       </div>
 
-      {/* Bottom: Desktop Widget + AI Planner + Theme + Settings */}
+      {/* Bottom: Desktop Widgets Menu + AI Planner + Theme + Settings */}
       <div className="flex flex-col items-center gap-2">
-        <RailButton
-          label="Desktop Tasks Widget"
-          isActive={false}
-          onClick={() => window.api.widgets.openTasks()}
-        >
-          <PictureInPicture2 size={18} />
-        </RailButton>
+        <div ref={widgetMenuRef} className="relative">
+          <RailButton
+            label="Desktop Widgets"
+            isActive={widgetMenuOpen}
+            onClick={() => setWidgetMenuOpen((v) => !v)}
+          >
+            <PictureInPicture2 size={18} />
+          </RailButton>
+
+          {widgetMenuOpen && (
+            <div className="animate-bottom-menu absolute left-11 bottom-0 z-50 w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-popover)] p-1.5 shadow-2xl space-y-1">
+              <p className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                Floating Widgets
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setWidgetMenuOpen(false)
+                  void window.api.widgets.openPomodoro()
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-[var(--color-bg-hover)] transition-colors"
+              >
+                <AlarmClock size={15} className="text-[var(--color-primary)] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-medium text-[var(--color-text-primary)]">
+                    Pomodoro Timer
+                  </p>
+                  <p className="text-[10.5px] text-[var(--color-text-secondary)] truncate">
+                    Pin-to-top focus countdown
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setWidgetMenuOpen(false)
+                  void window.api.widgets.openTasks()
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-[var(--color-bg-hover)] transition-colors"
+              >
+                <ListTodo size={15} className="text-[var(--color-success)] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-medium text-[var(--color-text-primary)]">
+                    Desktop Tasks
+                  </p>
+                  <p className="text-[10.5px] text-[var(--color-text-secondary)] truncate">
+                    Today, Inbox &amp; quick-add
+                  </p>
+                </div>
+              </button>
+            </div>
+          )}
+        </div>
 
         <RailButton
           label="AI Planner"
@@ -107,11 +186,23 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
         </RailButton>
 
         <RailButton
+          label={snowEnabled ? 'Turn off Holiday Snow' : 'Turn on Holiday Snow'}
+          isActive={snowEnabled}
+          onClick={toggleSnow}
+        >
+          <span key={String(snowEnabled)} className="animate-icon-blur flex items-center justify-center">
+            <Snowflake size={17} />
+          </span>
+        </RailButton>
+
+        <RailButton
           label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           isActive={false}
           onClick={toggleTheme}
         >
-          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          <span key={theme} className="animate-icon-blur flex items-center justify-center">
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </span>
         </RailButton>
 
         <RailButton

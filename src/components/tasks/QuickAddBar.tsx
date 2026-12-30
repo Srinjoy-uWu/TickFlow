@@ -20,6 +20,7 @@ interface QuickAddBarProps {
  */
 export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
   const [inputValue, setInputValue] = useState('')
+  const [isFocused, setIsFocused] = useState(false)
   const [parsed, setParsed] = useState<ParsedTaskInput | null>(null)
   const internalRef = useRef<HTMLInputElement>(null)
   const inputRef = externalRef ?? internalRef
@@ -51,6 +52,9 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
       const activeEl = document.activeElement as HTMLElement | null
       const tag = activeEl?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) return
+
+      // Only start creating a task when hovering over the middle card or right card
+      if (!document.querySelector('[data-task-hover-card="true"]:hover')) return
 
       inputRef.current?.focus()
     }
@@ -134,18 +138,21 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
     parsed &&
     (parsed.dueDate || parsed.priority !== 'none' || parsed.tags.length > 0 || parsed.listName)
 
+  const isExpanded = isFocused || inputValue.trim().length > 0
+
   return (
     <div className="px-4 pb-2 pt-1 shrink-0">
       <div
         onClick={() => inputRef.current?.focus()}
-        className="
-          flex items-center gap-2.5 px-3.5 h-10 rounded-lg cursor-text
-          bg-[var(--color-bg-input)]
-          border border-transparent
-          hover:border-[var(--color-border)]
-          focus-within:border-[var(--color-primary)]/50
-          transition-colors duration-150
-        "
+        className={`
+          flex items-center gap-2.5 px-3.5 rounded-xl cursor-text
+          transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+          ${
+            isExpanded
+              ? 'h-11 bg-[var(--color-bg-input)] border border-[var(--color-primary)]/60 opacity-100'
+              : 'h-8 bg-[var(--color-bg-input)]/60 border border-transparent opacity-70 hover:opacity-95 hover:border-[var(--color-border)]'
+          }
+        `}
       >
         <button
           type="button"
@@ -154,13 +161,13 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
             handleSubmit()
           }}
           aria-label="Add task"
-          className={`shrink-0 flex items-center justify-center transition-colors ${
+          className={`icon-touch shrink-0 flex items-center justify-center rounded-md transition-all duration-300 ${
             inputValue.trim()
-              ? 'text-[var(--color-primary)]'
-              : 'text-[var(--color-text-secondary)]'
+              ? 'w-7 h-7 bg-[var(--color-primary)] text-white'
+              : 'w-5 h-5 text-[var(--color-text-secondary)]'
           }`}
         >
-          <Plus size={16} strokeWidth={2} />
+          <Plus size={isExpanded ? 15 : 14} strokeWidth={2.2} />
         </button>
 
         <input
@@ -169,7 +176,9 @@ export function QuickAddBar({ inputRef: externalRef }: QuickAddBarProps) {
           value={inputValue}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          placeholder="Add task"
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          placeholder={isExpanded ? 'Add task (Enter to save · Shift+Enter for details)' : 'Add task'}
           className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]"
         />
 

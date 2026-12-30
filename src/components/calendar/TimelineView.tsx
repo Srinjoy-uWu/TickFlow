@@ -39,12 +39,12 @@ export function TimelineView({ tasks }: TimelineViewProps) {
   }
 
   return (
-    <div className="overflow-auto py-3">
-      <div className="min-w-[920px] border border-[var(--color-border)] rounded-xl overflow-hidden bg-[var(--color-bg-surface)]">
+    <div className="w-full py-3">
+      <div className="w-full border border-[var(--color-border)] rounded-2xl overflow-hidden bg-[var(--color-bg-surface)]">
         {/* Header row */}
         <div
           className="grid border-b border-[var(--color-border)] bg-[var(--color-bg-sidebar)]"
-          style={{ gridTemplateColumns: `220px repeat(${DAYS_TO_SHOW}, minmax(48px, 1fr))` }}
+          style={{ gridTemplateColumns: `minmax(100px, 1.8fr) repeat(${DAYS_TO_SHOW}, minmax(0, 1fr))` }}
         >
           <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] border-r border-[var(--color-border)]">
             Task
@@ -76,7 +76,7 @@ export function TimelineView({ tasks }: TimelineViewProps) {
               key={task.id}
               onClick={() => setSelectedTask(task.id)}
               className="grid items-center border-b border-[var(--color-border)] last:border-b-0 hover:bg-[var(--color-bg-hover)] cursor-pointer transition-colors"
-              style={{ gridTemplateColumns: `220px repeat(${DAYS_TO_SHOW}, minmax(48px, 1fr))` }}
+              style={{ gridTemplateColumns: `minmax(100px, 1.8fr) repeat(${DAYS_TO_SHOW}, minmax(0, 1fr))` }}
             >
               <div className="px-3 py-2.5 text-[13px] truncate border-r border-[var(--color-border)] text-[var(--color-text-primary)]">
                 {task.title}

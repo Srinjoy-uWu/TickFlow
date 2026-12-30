@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
 import { TaskDetail } from '@components/tasks/TaskDetail'
@@ -7,26 +8,65 @@ interface RightPanelProps {
 }
 
 /**
- * Right detail panel — always visible on desktop like TickTick.
- * Shows a subtle desk/notebook watermark when no task is selected, or TaskDetail when one is active.
+ * Right detail panel — smooth open/close wipe transitions across all screen sizes.
  */
 export function RightPanel({ taskId }: RightPanelProps) {
   const setSelectedTask = useUIStore((state) => state.setSelectedTask)
+  const [displayedTaskId, setDisplayedTaskId] = useState<number | null>(taskId)
+  const [isClosing, setIsClosing] = useState(false)
+
+  useEffect(() => {
+    if (taskId !== null) {
+      setDisplayedTaskId(taskId)
+      setIsClosing(false)
+    } else if (displayedTaskId !== null) {
+      setIsClosing(true)
+      const timer = window.setTimeout(() => {
+        setDisplayedTaskId(null)
+        setIsClosing(false)
+      }, 260)
+      return () => window.clearTimeout(timer)
+    }
+    return undefined
+  }, [taskId, displayedTaskId])
+
+  const isOpen = displayedTaskId !== null
 
   return (
-    <aside
-      className={`
-        ${taskId !== null ? 'flex' : 'hidden xl:flex'}
-        flex-col shrink-0 overflow-hidden
-        bg-[var(--color-bg-app)]
-        border-l border-[var(--color-border)]
-      `}
-      style={{ width: 'var(--detail-panel-width)' }}
-    >
-      {taskId === null ? (
-        <EmptyDetailWatermark />
+    <>
+      {isOpen && (
+        <div
+          className={`fixed inset-0 z-20 bg-black/40 lg:hidden transition-opacity duration-300 ${
+            isClosing ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+          onClick={() => setSelectedTask(null)}
+        />
+      )}
+      <aside
+        data-task-hover-card="true"
+        className={`
+          ${
+            isOpen
+              ? 'flex fixed inset-y-2.5 right-2.5 z-30 w-[min(380px,calc(100vw-20px))] lg:static lg:z-auto lg:w-[var(--detail-panel-width)]'
+              : 'hidden xl:flex xl:w-[var(--detail-panel-width)]'
+          }
+          aurora-glass rounded-2xl
+          flex-col shrink-0 overflow-hidden
+          transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+          ${isClosing ? 'opacity-0 translate-x-3 lg:opacity-100 lg:translate-x-0' : 'opacity-100 translate-x-0'}
+        `}
+      >
+      {displayedTaskId === null ? (
+        <div className="flex-1 flex flex-col animate-fade-scale">
+          <EmptyDetailWatermark />
+        </div>
       ) : (
-        <div key={taskId} className="animate-slide-in-right flex flex-col flex-1 overflow-hidden">
+        <div
+          key={displayedTaskId}
+          className={`flex flex-col flex-1 overflow-hidden transition-all duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isClosing ? 'opacity-0 translate-x-3' : 'animate-slide-in-right'
+          }`}
+        >
           <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)] shrink-0">
             <span className="text-[13px] font-medium text-[var(--color-text-secondary)]">
               Task Detail
@@ -40,10 +80,11 @@ export function RightPanel({ taskId }: RightPanelProps) {
             </button>
           </div>
 
-          <TaskDetail taskId={taskId} />
+          <TaskDetail taskId={displayedTaskId} />
         </div>
       )}
-    </aside>
+      </aside>
+    </>
   )
 }
 

@@ -16,10 +16,13 @@ import {
   Keyboard,
   RefreshCw,
   ExternalLink,
+  Snowflake,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
 import { ACCENT_PRESETS } from '@lib/exportUtils'
+import { GlassSelect } from '@components/common/GlassSelect'
+import { CloudSyncSection } from '@components/settings/CloudSyncSection'
 import type { UpdateCheckResult } from '@lib/updateUtils'
 import type { SmartListId, UserPreferences, ViewType } from '@/types'
 
@@ -57,6 +60,8 @@ export function SettingsView() {
     setMinimizeToTray,
     launchOnStartup,
     setLaunchOnStartup,
+    snowEnabled,
+    setSnowEnabled,
   } = useUIStore()
 
   const [dbPath, setDbPath] = useState<string>('%APPDATA%\\TickFlow\\tickflow.db')
@@ -223,6 +228,16 @@ export function SettingsView() {
                 })}
               </div>
             </div>
+
+            <div className="border-t border-[var(--color-border)] pt-3">
+              <ToggleRow
+                icon={<Snowflake size={14} />}
+                label="Holiday Snow Effect"
+                description="Gentle Christmas & New Year snow overlay across the workspace"
+                enabled={snowEnabled}
+                onToggle={() => setSnowEnabled(!snowEnabled)}
+              />
+            </div>
           </div>
         </SettingsSection>
 
@@ -234,45 +249,29 @@ export function SettingsView() {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label
-                htmlFor="default-startup-list"
-                className="block text-[12px] font-medium text-[var(--color-text-secondary)] mb-1.5"
-              >
+              <label className="block text-[12px] font-medium text-[var(--color-text-secondary)] mb-1.5">
                 Default Startup List
               </label>
-              <select
-                id="default-startup-list"
+              <GlassSelect
+                ariaLabel="Default Startup List"
                 value={defaultSmartList}
-                onChange={(e) => handleDefaultListChange(e.target.value as SmartListId)}
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-app)] px-3 py-2 text-[13px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-primary)]"
-              >
-                {STARTUP_LIST_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                options={STARTUP_LIST_OPTIONS}
+                onChange={(val) => handleDefaultListChange(val as SmartListId)}
+                className="w-full"
+              />
             </div>
 
             <div>
-              <label
-                htmlFor="default-task-view"
-                className="block text-[12px] font-medium text-[var(--color-text-secondary)] mb-1.5"
-              >
+              <label className="block text-[12px] font-medium text-[var(--color-text-secondary)] mb-1.5">
                 Default Task View
               </label>
-              <select
-                id="default-task-view"
+              <GlassSelect
+                ariaLabel="Default Task View"
                 value={defaultView}
-                onChange={(e) => handleDefaultViewChange(e.target.value as ViewType)}
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-app)] px-3 py-2 text-[13px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-primary)]"
-              >
-                {DEFAULT_VIEW_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                options={DEFAULT_VIEW_OPTIONS}
+                onChange={(val) => handleDefaultViewChange(val as ViewType)}
+                className="w-full"
+              />
             </div>
           </div>
         </SettingsSection>
@@ -314,9 +313,9 @@ export function SettingsView() {
                 type="button"
                 disabled={exportingFormat !== null}
                 onClick={() => handleExport('json')}
-                className="icon-touch inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-medium bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+                className="icon-touch inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
               >
-                <Download size={14} />
+                <Download size={15} />
                 {exportingFormat === 'json' ? 'Exporting…' : 'Export JSON Backup'}
               </button>
 
@@ -341,6 +340,9 @@ export function SettingsView() {
             </div>
           </div>
         </SettingsSection>
+
+        {/* ── Optional Cloud Sync & Account ──────────────────────────────── */}
+        <CloudSyncSection />
 
         {/* ── Window & System Tray ────────────────────────────────────────── */}
         <SettingsSection
@@ -482,13 +484,15 @@ function ToggleRow({ icon, label, description, enabled, onToggle }: ToggleRowPro
         aria-checked={enabled}
         aria-label={label}
         onClick={onToggle}
-        className={`relative w-10 h-5 rounded-full shrink-0 transition-colors duration-200 ${
+        className={`group/toggle relative w-11 h-6 rounded-full shrink-0 transition-all duration-350 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-95 ${
           enabled ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-border)]'
         }`}
       >
         <span
-          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            enabled ? 'translate-x-5' : 'translate-x-0'
+          className={`absolute top-1 left-1 h-4 rounded-full bg-white shadow-sm transition-all duration-350 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-active/toggle:w-5 ${
+            enabled
+              ? 'w-4 translate-x-5 group-active/toggle:translate-x-4'
+              : 'w-4 translate-x-0'
           }`}
         />
       </button>

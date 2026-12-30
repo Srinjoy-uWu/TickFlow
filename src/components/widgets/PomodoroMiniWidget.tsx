@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Pause, RotateCcw, SkipForward, ExternalLink, X, Timer, Eye } from 'lucide-react'
+import { Play, Pause, RotateCcw, SkipForward, ExternalLink, X, Timer, Eye, Pin, PinOff } from 'lucide-react'
 import { getNextOpacity, playCompletionChime } from '@lib/widgetUtils'
+import { GlassSelect } from '@components/common/GlassSelect'
 import type { Task } from '@/types'
 
 type MiniMode = 'focus' | 'short_break' | 'long_break'
@@ -23,7 +24,15 @@ export function PomodoroMiniWidget() {
   const [isRunning, setIsRunning] = useState(false)
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null)
-  const [opacity, setOpacity] = useState(1)
+  const [opacity, setOpacity] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('tickflow:widget-opacity'))
+      return Number.isFinite(saved) && saved >= 0.4 && saved <= 1 ? saved : 1
+    } catch {
+      return 1
+    }
+  })
+  const [pinned, setPinned] = useState(true)
 
   const { data: activeTasks = [] } = useQuery<Task[]>({
     queryKey: ['widget-pomo-tasks'],
@@ -109,19 +118,35 @@ export function PomodoroMiniWidget() {
 
   const handleCycleOpacity = async () => {
     const next = await window.api.widgets.setOpacity(getNextOpacity(opacity))
+    try {
+      localStorage.setItem('tickflow:widget-opacity', String(next))
+    } catch {
+      // Ignore storage errors
+    }
     setOpacity(next)
   }
 
+  const handleTogglePin = async () => {
+    const next = await window.api.widgets.setAlwaysOnTop(!pinned)
+    setPinned(next)
+  }
+
   return (
-    <div className="flex flex-col h-full bg-[var(--color-bg-surface)] border border-[var(--color-border)] select-none overflow-hidden">
+    <div
+      className="aurora-glass flex flex-col h-full select-none overflow-hidden transition-opacity duration-200 !rounded-none"
+      style={{ opacity }}
+    >
       {/* Draggable header */}
-      <div className="drag-region flex items-center justify-between px-3 py-1.5 bg-[var(--color-bg-sidebar)] border-b border-[var(--color-border)]">
+      <div
+        data-tauri-drag-region
+        className="drag-region flex items-center justify-between px-3 py-1.5 bg-[var(--color-bg-sidebar)] border-b border-[var(--color-border)]"
+      >
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-text-secondary)]">
           <Timer size={12} className="text-[var(--color-primary)]" />
           <span>{MODE_CONFIG[mode].label}</span>
         </div>
 
-        <div className="no-drag flex items-center gap-1">
+        <div className="no-drag flex items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
           <button
             type="button"
             title={`Opacity: ${Math.round(opacity * 100)}% (click to cycle)`}
@@ -131,6 +156,19 @@ export function PomodoroMiniWidget() {
           >
             <Eye size={10} />
             <span>{Math.round(opacity * 100)}%</span>
+          </button>
+          <button
+            type="button"
+            title={pinned ? 'Unpin from top' : 'Pin always on top'}
+            aria-label={pinned ? 'Unpin from top' : 'Pin always on top'}
+            onClick={handleTogglePin}
+            className={`p-1 rounded transition-colors ${
+              pinned
+                ? 'text-[var(--color-primary)] bg-[var(--color-primary-light)]'
+                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
+            }`}
+          >
+            {pinned ? <Pin size={11} /> : <PinOff size={11} />}
           </button>
           <button
             type="button"
@@ -193,22 +231,19 @@ export function PomodoroMiniWidget() {
         </div>
 
         {/* Linked task selector */}
-        <select
-          aria-label="Link task to focus session"
-          value={selectedTaskId ?? ''}
-          onChange={(e) => setSelectedTaskId(e.target.value ? Number(e.target.value) : null)}
-          className="w-full h-7 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-app)] px-2 text-[11.5px] text-[var(--color-text-secondary)] outline-none focus:border-[var(--color-primary)] truncate"
-        >
-          <option value="">No linked task</option>
-          {activeTasks
-            .filter((t) => !t.completed)
-            .slice(0, 25)
-            .map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.title}
-              </option>
-            ))}
-        </select>
+        <GlassSelect
+          ariaLabel="Link task to focus session"
+          value={selectedTaskId ? String(selectedTaskId) : ''}
+          onChange={(val) => setSelectedTaskId(val ? Number(val) : null)}
+          className="w-full"
+          options={[
+            { value: '', label: 'No linked task' },
+            ...activeTasks
+              .filter((t) => !t.completed)
+              .slice(0, 25)
+              .map((t) => ({ value: String(t.id), label: t.title })),
+          ]}
+        />
       </div>
 
       {/* Thin progress bar at bottom */}

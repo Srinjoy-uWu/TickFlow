@@ -37,7 +37,14 @@ export function TasksDesktopWidget() {
   const queryClient = useQueryClient()
   const [view, setView] = useState<WidgetView>('today')
   const [pinned, setPinned] = useState(false)
-  const [opacity, setOpacity] = useState(1)
+  const [opacity, setOpacity] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('tickflow:widget-opacity'))
+      return Number.isFinite(saved) && saved >= 0.4 && saved <= 1 ? saved : 1
+    } catch {
+      return 1
+    }
+  })
   const [quickTitle, setQuickTitle] = useState('')
 
   const { data: tasks = [] } = useQuery<Task[]>({
@@ -98,6 +105,11 @@ export function TasksDesktopWidget() {
 
   const handleCycleOpacity = async () => {
     const next = await window.api.widgets.setOpacity(getNextOpacity(opacity))
+    try {
+      localStorage.setItem('tickflow:widget-opacity', String(next))
+    } catch {
+      // Ignore storage errors
+    }
     setOpacity(next)
   }
 
@@ -109,9 +121,15 @@ export function TasksDesktopWidget() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-[var(--color-bg-surface)] border border-[var(--color-border)] select-none overflow-hidden">
+    <div
+      className="aurora-glass flex flex-col h-full select-none overflow-hidden transition-opacity duration-200 !rounded-none"
+      style={{ opacity }}
+    >
       {/* Draggable header */}
-      <div className="drag-region flex items-center justify-between px-3 py-2 bg-[var(--color-bg-sidebar)] border-b border-[var(--color-border)]">
+      <div
+        data-tauri-drag-region
+        className="drag-region flex items-center justify-between px-3 py-2 bg-[var(--color-bg-sidebar)] border-b border-[var(--color-border)]"
+      >
         <div className="no-drag flex items-center gap-0.5 rounded-md bg-[var(--color-bg-app)] p-0.5 border border-[var(--color-border)]">
           {TAB_LABELS.map((tab) => (
             <button
@@ -129,7 +147,7 @@ export function TasksDesktopWidget() {
           ))}
         </div>
 
-        <div className="no-drag flex items-center gap-1">
+        <div className="no-drag flex items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
           <button
             type="button"
             title={`Opacity: ${Math.round(opacity * 100)}% (click to cycle)`}
@@ -179,7 +197,7 @@ export function TasksDesktopWidget() {
 
       {/* Inline NLP quick-add */}
       <div className="px-2.5 pt-2 pb-1.5 border-b border-[var(--color-border)]">
-        <div className="flex items-center gap-2 px-2.5 h-8 rounded-md bg-[var(--color-bg-input)]">
+        <div className="flex items-center gap-2 px-2.5 h-8 rounded-xl bg-[var(--color-bg-input)]">
           <Plus size={13} className="text-[var(--color-text-secondary)] shrink-0" />
           <input
             type="text"
@@ -193,7 +211,7 @@ export function TasksDesktopWidget() {
       </div>
 
       {/* Task rows */}
-      <div className="flex-1 overflow-y-auto px-2 py-1.5 space-y-0.5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden fluid-scroll px-2 py-1.5 space-y-0.5">
         {tasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center py-8 text-[12px] text-[var(--color-text-secondary)]">
             All clear

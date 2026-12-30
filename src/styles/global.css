@@ -11,16 +11,18 @@
 /* ── Design tokens ────────────────────────────────────────────────────────── */
 
 :root {
-  /* Light theme (default) */
-  --color-bg-rail:         #EAECEF;
-  --color-bg-app:          #F5F6F8;
-  --color-bg-surface:      #FFFFFF;
-  --color-bg-sidebar:      #F2F3F5;
-  --color-bg-input:        #F0F1F4;
-  --color-bg-hover:        #ECEEF2;
-  --color-border:          #E2E4E9;
-  --color-text-primary:    #1E2022;
-  --color-text-secondary:  #8A9099;
+  color-scheme: light;
+  /* Light theme (default) — Aurora Glass */
+  --color-bg-rail:         rgba(255, 255, 255, 0.76);
+  --color-bg-app:          #EEF2F9;
+  --color-bg-surface:      rgba(255, 255, 255, 0.78);
+  --color-bg-popover:      #FFFFFF;
+  --color-bg-sidebar:      rgba(255, 255, 255, 0.74);
+  --color-bg-input:        rgba(15, 23, 42, 0.045);
+  --color-bg-hover:        rgba(15, 23, 42, 0.06);
+  --color-border:          rgba(15, 23, 42, 0.09);
+  --color-text-primary:    #181C24;
+  --color-text-secondary:  #64748B;
 
   /* Brand */
   --color-primary:         #4772FA;
@@ -44,17 +46,19 @@
   --task-row-min-height:   48px;
 }
 
-/* Dark theme — TickTick charcoal palette */
+/* Dark theme — Direction A: Aurora Glass */
 .dark {
-  --color-bg-rail:        #161616;
-  --color-bg-app:         #191919;
-  --color-bg-surface:     #1E1E1E;
-  --color-bg-sidebar:     #1B1B1B;
-  --color-bg-input:       #262626;
-  --color-bg-hover:       #27272A;
-  --color-border:         #2C2C2E;
-  --color-text-primary:   #E8E8EA;
-  --color-text-secondary: #8A8A8E;
+  color-scheme: dark;
+  --color-bg-rail:        rgba(20, 25, 38, 0.56);
+  --color-bg-app:         transparent;
+  --color-bg-surface:     rgba(24, 29, 44, 0.56);
+  --color-bg-popover:     #161B2A;
+  --color-bg-sidebar:     rgba(22, 27, 42, 0.58);
+  --color-bg-input:       rgba(255, 255, 255, 0.07);
+  --color-bg-hover:       rgba(255, 255, 255, 0.10);
+  --color-border:         rgba(255, 255, 255, 0.14);
+  --color-text-primary:   #EEF2FF;
+  --color-text-secondary: #94A3B8;
 }
 
 /* ── Base resets ──────────────────────────────────────────────────────────── */
@@ -87,6 +91,21 @@ input, textarea, [contenteditable], .selectable {
   user-select: text;
 }
 
+select option {
+  background-color: #FFFFFF;
+  color: #1E2022;
+}
+
+.dark select option {
+  background-color: #161B2A;
+  color: #EEF2FF;
+}
+
+/* Keep button labels on a single line across all aspect ratios */
+button {
+  white-space: nowrap;
+}
+
 /* ── Scrollbars — thin and unobtrusive ───────────────────────────────────── */
 
 ::-webkit-scrollbar {
@@ -107,12 +126,18 @@ input, textarea, [contenteditable], .selectable {
   background: var(--color-text-secondary);
 }
 
-/* ── Focus rings — visible for keyboard users, hidden for mouse users ─────── */
+/* ── Focus highlights — subtle glass highlight, no harsh outline ──────────── */
 
 :focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: 4px;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary-light);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 :focus:not(:focus-visible) {
@@ -138,27 +163,62 @@ input, textarea, [contenteditable], .selectable {
   transition: color 0.3s ease, text-decoration 0.3s ease;
 }
 
-/* ── Fluid Touch & Spring Motion ──────────────────────────────────────────── */
+/* ── Fluid Touch, Wipes, Icon Blur & Interactive Glass ─────────────────────── */
 
 :root {
   --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --mx: 50%;
+  --my: 50%;
 }
 
-@keyframes slideInRight {
+@keyframes wipeLeft {
   from {
-    opacity: 0;
-    transform: translateX(14px);
+    clip-path: inset(0 0 0 100%);
+    transform: translateX(10px);
   }
   to {
-    opacity: 1;
+    clip-path: inset(0 0 0 0);
     transform: translateX(0);
   }
 }
 
-@keyframes fadeInScale {
+@keyframes wipeDown {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iconBlurIn {
+  from {
+    filter: blur(5px);
+    transform: scale(0.82);
+    opacity: 0.4;
+  }
+  to {
+    filter: blur(0);
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes drawStroke {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bottomMenuIn {
   from {
     opacity: 0;
-    transform: translateY(-3px) scale(0.985);
+    transform: translateY(28px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -166,28 +226,138 @@ input, textarea, [contenteditable], .selectable {
   }
 }
 
+.animate-bottom-menu {
+  animation: bottomMenuIn 340ms var(--ease-fluid) forwards;
+}
+
+@keyframes diagonalWipeCenter {
+  from {
+    clip-path: polygon(0% 100%, 100% 0%, 100% 0%, 0% 100%);
+  }
+  to {
+    clip-path: polygon(-100% 0%, 0% -100%, 200% 100%, 100% 200%);
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: diagonalWipeCenter 560ms var(--ease-fluid) forwards;
+}
+
 .animate-slide-in-right {
-  animation: slideInRight 200ms var(--ease-fluid) forwards;
+  animation: wipeLeft 300ms var(--ease-fluid) forwards;
 }
 
 .animate-fade-scale {
-  animation: fadeInScale 180ms var(--ease-fluid) forwards;
+  animation: wipeDown 340ms var(--ease-fluid) forwards;
 }
 
-.quick-add-box {
-  transition: border-color 180ms var(--ease-fluid), background-color 180ms var(--ease-fluid), transform 180ms var(--ease-fluid);
+.animate-icon-blur {
+  animation: iconBlurIn 260ms var(--ease-fluid) forwards;
+}
+
+/* Fluid scroll — smooth momentum without abrupt edge clipping */
+.fluid-scroll {
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+
+.aurora-canvas {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(71, 114, 250, 0.14), transparent 45%),
+    radial-gradient(circle at 85% 75%, rgba(124, 58, 237, 0.10), transparent 50%),
+    radial-gradient(circle at 55% 10%, rgba(6, 182, 212, 0.10), transparent 40%),
+    rgba(238, 242, 249, 0.94);
+}
+
+.dark .aurora-canvas {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(71, 114, 250, 0.28), transparent 45%),
+    radial-gradient(circle at 85% 75%, rgba(124, 58, 237, 0.24), transparent 50%),
+    radial-gradient(circle at 55% 10%, rgba(6, 182, 212, 0.16), transparent 40%),
+    rgba(10, 13, 20, 0.88);
+}
+
+.aurora-glass {
+  background: var(--color-bg-surface);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 8px 24px rgba(15, 23, 42, 0.06);
+  transition:
+    border-color 280ms var(--ease-fluid),
+    background-color 280ms var(--ease-fluid),
+    box-shadow 280ms var(--ease-fluid),
+    transform 280ms var(--ease-fluid);
+}
+
+/* Interactive glass sheen applies ONLY to the focused/hovered card */
+.aurora-glass:hover {
+  border-color: rgba(71, 114, 250, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 28px rgba(15, 23, 42, 0.09);
+}
+
+.dark .aurora-glass {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.dark .aurora-glass:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 12px 30px rgba(0, 0, 0, 0.34);
 }
 
 .task-row {
-  transition: background-color 160ms var(--ease-fluid), border-color 160ms var(--ease-fluid), transform 160ms var(--ease-fluid);
+  border-radius: 12px;
+  transition:
+    background-color 260ms var(--ease-fluid),
+    border-color 260ms var(--ease-fluid),
+    box-shadow 260ms var(--ease-fluid),
+    transform 260ms var(--ease-fluid),
+    opacity 260ms var(--ease-fluid);
+}
+
+.task-row:hover {
+  transform: translateY(-1px);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.dark .task-row:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .task-row:active {
-  transform: scale(0.996);
+  transform: scale(0.992);
 }
 
-.icon-touch {
-  transition: transform 180ms var(--ease-fluid), color 150ms ease, background-color 150ms ease;
+.icon-touch,
+button {
+  transition:
+    transform 280ms var(--ease-fluid),
+    color 240ms var(--ease-fluid),
+    background-color 260ms var(--ease-fluid),
+    border-color 260ms var(--ease-fluid),
+    opacity 260ms var(--ease-fluid);
 }
 
 .icon-touch:hover {
@@ -198,6 +368,19 @@ input, textarea, [contenteditable], .selectable {
   transform: scale(0.93);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.dark input[type="date"]::-webkit-calendar-picker-indicator,
+.dark input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.88);
+  cursor: pointer;
+}
+
 /* ── Calendar theme overrides (react-big-calendar) ────────────────────────── */
 
 .tickflow-calendar .rbc-calendar {
@@ -205,12 +388,24 @@ input, textarea, [contenteditable], .selectable {
   font-family: inherit;
 }
 
+.tickflow-calendar .rbc-toolbar {
+  margin-bottom: 12px;
+  gap: 8px;
+}
+
+.tickflow-calendar .rbc-toolbar-label {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
 .tickflow-calendar .rbc-toolbar button {
   color: var(--color-text-primary);
-  border-color: var(--color-border);
-  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-input);
+  border-radius: 8px;
   font-size: 12px;
-  padding: 4px 10px;
+  padding: 5px 11px;
+  transition: all 240ms var(--ease-fluid);
 }
 
 .tickflow-calendar .rbc-toolbar button:hover,
@@ -222,19 +417,47 @@ input, textarea, [contenteditable], .selectable {
 
 .tickflow-calendar .rbc-month-view,
 .tickflow-calendar .rbc-time-view,
-.tickflow-calendar .rbc-agenda-view,
+.tickflow-calendar .rbc-agenda-view {
+  border-radius: 12px;
+  overflow: hidden;
+  border-color: var(--color-border);
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
 .tickflow-calendar .rbc-header,
 .tickflow-calendar .rbc-day-bg,
 .tickflow-calendar .rbc-time-content,
-.tickflow-calendar .rbc-timeslot-group {
+.tickflow-calendar .rbc-timeslot-group,
+.tickflow-calendar .rbc-month-row,
+.tickflow-calendar .rbc-time-header-content {
   border-color: var(--color-border);
 }
 
+.tickflow-calendar .rbc-header {
+  padding: 6px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
 .tickflow-calendar .rbc-off-range-bg {
-  background-color: var(--color-bg-app);
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+.dark .tickflow-calendar .rbc-off-range-bg {
+  background-color: rgba(0, 0, 0, 0.18);
 }
 
 .tickflow-calendar .rbc-today {
   background-color: var(--color-primary-light);
+}
+
+.tickflow-calendar .rbc-button-link {
+  color: var(--color-text-primary);
+}
+
+.tickflow-calendar .rbc-off-range .rbc-button-link {
+  color: var(--color-text-secondary);
+  opacity: 0.55;
 }
 

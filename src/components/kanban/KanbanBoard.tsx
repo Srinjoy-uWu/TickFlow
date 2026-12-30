@@ -65,7 +65,7 @@ export function KanbanBoard({ tasks }: KanbanBoardProps) {
 
   return (
     <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-      <div className="grid grid-cols-3 gap-4 h-full py-3 overflow-x-auto">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 h-full py-3">
         {COLUMNS.map((col) => {
           const colTasks = tasks.filter((t) => (t.kanbanColumn || 'todo') === col.id)
           return (
@@ -97,19 +97,19 @@ function KanbanColumn({ id, title, accent, tasks }: KanbanColumnProps) {
     <div
       ref={setNodeRef}
       className={`
-        flex flex-col rounded-xl p-3 min-w-[240px]
-        bg-[var(--color-bg-app)] border transition-colors
+        flex flex-col rounded-2xl p-3 min-w-0
+        bg-[var(--color-bg-input)] border transition-colors
         ${isOver ? 'border-[var(--color-primary)] bg-[var(--color-primary-light)]' : 'border-[var(--color-border)]'}
       `}
     >
-      <div className="flex items-center justify-between mb-3 px-1">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accent }} />
-          <h2 className="text-[13px] font-semibold text-[var(--color-text-primary)]">
+      <div className="flex items-center justify-between gap-2 mb-3 px-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: accent }} />
+          <h2 className="text-[13px] font-semibold text-[var(--color-text-primary)] truncate">
             {title}
           </h2>
         </div>
-        <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]">
+        <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0 bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]">
           {tasks.length}
         </span>
       </div>

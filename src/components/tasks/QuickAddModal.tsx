@@ -55,11 +55,11 @@ export function QuickAddModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-black/40"
+      className="fixed inset-0 z-50 flex items-end justify-center pb-6 sm:pb-10 px-4 bg-black/40"
       onClick={() => setQuickAddOpen(false)}
     >
       <div
-        className="w-full max-w-lg rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)] shadow-xl overflow-hidden"
+        className="animate-bottom-menu w-full max-w-lg rounded-2xl bg-[var(--color-bg-popover)] border border-[var(--color-border)] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--color-border)]">

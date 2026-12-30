@@ -1,15 +1,5 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import { CheckCircle2, Flame, Timer, Trophy } from 'lucide-react'
 import { format } from 'date-fns'
 import {
@@ -17,10 +7,17 @@ import {
   buildDailyFocusSeries,
   calculateProductivityScore,
 } from '@lib/statsUtils'
+import {
+  BklitAreaChart,
+  BklitBarChart,
+  BklitHeatmapChart,
+} from '@components/ui/bklit-charts'
+import { StreakBadge, TrophyAchievements } from '@components/ui/trophy-streak'
 import type { HabitWithLogs, PomodoroSession, Task } from '@/types'
 
 /**
- * Productivity Statistics & Analytics dashboard powered by Recharts.
+ * Productivity Statistics & Analytics dashboard powered by bklit-style
+ * d3-scale SVG charts and Trophy UI streaks & badges (100% offline-ready).
  */
 export function StatsPage() {
   const { data: allTasks = [] } = useQuery<Task[]>({
@@ -53,6 +50,26 @@ export function StatsPage() {
     [allTasks]
   )
 
+  const { currentStreak, bestStreak, recent7 } = useMemo(() => {
+    let cur = 0
+    for (let i = heatmapSeries.length - 1; i >= 0; i--) {
+      if (heatmapSeries[i].count > 0) cur++
+      else break
+    }
+    let best = 0
+    let run = 0
+    for (const day of heatmapSeries) {
+      if (day.count > 0) {
+        run++
+        if (run > best) best = run
+      } else {
+        run = 0
+      }
+    }
+    const last7 = heatmapSeries.slice(-7).map((d) => d.count > 0)
+    return { currentStreak: cur, bestStreak: best, recent7: last7 }
+  }, [heatmapSeries])
+
   const todayStr = format(new Date(), 'yyyy-MM-dd')
   const completedToday = allTasks.filter(
     (t) => t.completed && t.completedAt?.startsWith(todayStr)
@@ -72,7 +89,15 @@ export function StatsPage() {
   )
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+    <div className="flex-1 overflow-y-auto px-6 pt-3 pb-8 space-y-5 fluid-scroll">
+      {/* Trophy UI Streak Banner */}
+      <StreakBadge
+        length={currentStreak}
+        bestStreak={bestStreak}
+        frequency="daily"
+        recentDays={recent7}
+      />
+
       {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard
@@ -101,76 +126,38 @@ export function StatsPage() {
         />
       </div>
 
-      {/* Charts */}
+      {/* bklit-ui Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl bg-[var(--color-bg-app)] border border-[var(--color-border)]">
+        <div className="p-4 rounded-2xl bg-white/[0.04] border border-[var(--color-border)]">
           <h2 className="text-[14px] font-semibold text-[var(--color-text-primary)] mb-3">
             Tasks Completed (Last 14 Days)
           </h2>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={completionSeries}>
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--color-text-secondary)' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--color-text-secondary)' }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#4772FA" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <BklitBarChart data={completionSeries} accentColor="#4772FA" unit="tasks" />
         </div>
 
-        <div className="p-4 rounded-xl bg-[var(--color-bg-app)] border border-[var(--color-border)]">
+        <div className="p-4 rounded-2xl bg-white/[0.04] border border-[var(--color-border)]">
           <h2 className="text-[14px] font-semibold text-[var(--color-text-primary)] mb-3">
             Focus Minutes (Last 14 Days)
           </h2>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={focusSeries}>
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--color-text-secondary)' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--color-text-secondary)' }} />
-                <Tooltip />
-                <Area
-                  type="monotone"
-                  dataKey="count"
-                  stroke="#7066EE"
-                  fill="rgba(112, 102, 238, 0.2)"
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          <BklitAreaChart data={focusSeries} accentColor="#7066EE" unit="min" />
         </div>
       </div>
 
       {/* 28-day Completion Heatmap */}
-      <div className="p-4 rounded-xl bg-[var(--color-bg-app)] border border-[var(--color-border)]">
+      <div className="p-4 rounded-2xl bg-white/[0.04] border border-[var(--color-border)]">
         <h2 className="text-[14px] font-semibold text-[var(--color-text-primary)] mb-3">
           28-Day Completion Heatmap
         </h2>
-        <div className="grid grid-cols-7 sm:grid-cols-14 gap-2">
-          {heatmapSeries.map((day) => {
-            const intensity =
-              day.count === 0
-                ? 'bg-[var(--color-bg-surface)]'
-                : day.count <= 2
-                ? 'bg-[#4772FA]/35'
-                : day.count <= 4
-                ? 'bg-[#4772FA]/70'
-                : 'bg-[#4772FA]'
-            return (
-              <div
-                key={day.date}
-                title={`${day.date}: ${day.count} completed`}
-                className={`h-7 rounded-md border border-[var(--color-border)] flex items-center justify-center text-[10px] font-medium ${intensity} ${
-                  day.count > 2 ? 'text-white' : 'text-[var(--color-text-secondary)]'
-                }`}
-              >
-                {day.count > 0 ? day.count : ''}
-              </div>
-            )
-          })}
-        </div>
+        <BklitHeatmapChart data={heatmapSeries} />
       </div>
+
+      {/* Trophy UI Badges */}
+      <TrophyAchievements
+        totalCompleted={totalCompleted}
+        currentStreak={currentStreak}
+        totalFocusMinutes={totalFocusMinutes}
+        habitCheckInsToday={habitsDoneToday}
+      />
     </div>
   )
 }
@@ -184,12 +171,14 @@ interface KpiCardProps {
 
 function KpiCard({ icon, label, value, sub }: KpiCardProps) {
   return (
-    <div className="p-4 rounded-xl bg-[var(--color-bg-app)] border border-[var(--color-border)]">
+    <div className="p-4 rounded-2xl bg-white/[0.04] border border-[var(--color-border)]">
       <div className="flex items-center justify-between mb-2">
         <span className="text-[12px] text-[var(--color-text-secondary)]">{label}</span>
         {icon}
       </div>
-      <p className="text-[22px] font-bold text-[var(--color-text-primary)]">{value}</p>
+      <p className="text-[22px] font-bold tabular-nums text-[var(--color-text-primary)]">
+        {value}
+      </p>
       <p className="text-[11px] text-[var(--color-text-secondary)] mt-0.5">{sub}</p>
     </div>
   )
