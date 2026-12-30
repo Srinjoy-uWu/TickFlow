@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import {
   CheckSquare,
   Calendar,
@@ -37,11 +38,16 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
 
   const [widgetMenuOpen, setWidgetMenuOpen] = useState(false)
   const widgetMenuRef = useRef<HTMLDivElement>(null)
+  const widgetBtnRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!widgetMenuOpen) return
     const onPointerDown = (e: PointerEvent) => {
-      if (!widgetMenuRef.current?.contains(e.target as Node)) {
+      const target = e.target as Node
+      if (
+        !widgetMenuRef.current?.contains(target) &&
+        !widgetBtnRef.current?.contains(target)
+      ) {
         setWidgetMenuOpen(false)
       }
     }
@@ -122,7 +128,7 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
 
       {/* Bottom: Desktop Widgets Menu + AI Planner + Theme + Settings */}
       <div className="flex flex-col items-center gap-2">
-        <div ref={widgetMenuRef} className="relative">
+        <div ref={widgetBtnRef} className="relative">
           <RailButton
             label="Desktop Widgets"
             isActive={widgetMenuOpen}
@@ -131,50 +137,55 @@ export function IconRail({ onFocusSearch }: IconRailProps) {
             <PictureInPicture2 size={18} />
           </RailButton>
 
-          {widgetMenuOpen && (
-            <div className="animate-bottom-menu absolute left-11 bottom-0 z-50 w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-popover)] p-1.5 shadow-2xl space-y-1">
-              <p className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                Floating Widgets
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setWidgetMenuOpen(false)
-                  void window.api.widgets.openPomodoro()
-                }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-[var(--color-bg-hover)] transition-colors"
+          {widgetMenuOpen &&
+            createPortal(
+              <div
+                ref={widgetMenuRef}
+                className="animate-bottom-menu fixed left-16 bottom-14 z-[100] w-60 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-popover)] p-1.5 shadow-2xl space-y-1"
               >
-                <AlarmClock size={15} className="text-[var(--color-primary)] shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium text-[var(--color-text-primary)]">
-                    Pomodoro Timer
-                  </p>
-                  <p className="text-[10.5px] text-[var(--color-text-secondary)] truncate">
-                    Pin-to-top focus countdown
-                  </p>
-                </div>
-              </button>
+                <p className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  Floating Widgets
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWidgetMenuOpen(false)
+                    void window.api.widgets.openPomodoro()
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-[var(--color-bg-hover)] transition-colors"
+                >
+                  <AlarmClock size={15} className="text-[var(--color-primary)] shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] font-medium text-[var(--color-text-primary)]">
+                      Pomodoro Timer
+                    </p>
+                    <p className="text-[10.5px] text-[var(--color-text-secondary)] truncate">
+                      Separate floating countdown
+                    </p>
+                  </div>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setWidgetMenuOpen(false)
-                  void window.api.widgets.openTasks()
-                }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-[var(--color-bg-hover)] transition-colors"
-              >
-                <ListTodo size={15} className="text-[var(--color-success)] shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium text-[var(--color-text-primary)]">
-                    Desktop Tasks
-                  </p>
-                  <p className="text-[10.5px] text-[var(--color-text-secondary)] truncate">
-                    Today, Inbox &amp; quick-add
-                  </p>
-                </div>
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWidgetMenuOpen(false)
+                    void window.api.widgets.openTasks()
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-[var(--color-bg-hover)] transition-colors"
+                >
+                  <ListTodo size={15} className="text-[var(--color-success)] shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] font-medium text-[var(--color-text-primary)]">
+                      Desktop Tasks
+                    </p>
+                    <p className="text-[10.5px] text-[var(--color-text-secondary)] truncate">
+                      Separate floating task list
+                    </p>
+                  </div>
+                </button>
+              </div>,
+              document.body
+            )}
         </div>
 
         <RailButton

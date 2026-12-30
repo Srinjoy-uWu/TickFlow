@@ -1,29 +1,26 @@
 import { useState, useEffect } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Pause, RotateCcw, SkipForward, ExternalLink, X, Timer, Eye, Pin, PinOff } from 'lucide-react'
-import { getNextOpacity, playCompletionChime } from '@lib/widgetUtils'
+import { getNextOpacity } from '@lib/widgetUtils'
 import { GlassSelect } from '@components/common/GlassSelect'
+import { POMODORO_MODES, usePomodoroStore } from '@stores/pomodoro.store'
 import type { Task } from '@/types'
 
-type MiniMode = 'focus' | 'short_break' | 'long_break'
-
-const MODE_CONFIG: Record<MiniMode, { label: string; minutes: number }> = {
-  focus:       { label: 'Focus',       minutes: 25 },
-  short_break: { label: 'Short Break', minutes: 5 },
-  long_break:  { label: 'Long Break',  minutes: 15 },
-}
-
 /**
- * Floating always-on-top Pomodoro mini-window (296×162) with task linking,
- * opacity control, completion chime, and desktop notifications.
+ * Floating always-on-top Pomodoro mini-window synced with the main Pomodoro store.
  */
 export function PomodoroMiniWidget() {
   const queryClient = useQueryClient()
-  const [mode, setMode] = useState<MiniMode>('focus')
-  const [secondsLeft, setSecondsLeft] = useState(MODE_CONFIG.focus.minutes * 60)
-  const [isRunning, setIsRunning] = useState(false)
-  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
-  const [activeSessionId, setActiveSessionId] = useState<number | null>(null)
+  const {
+    mode,
+    secondsLeft,
+    isRunning,
+    selectedTaskId,
+    toggleRun,
+    reset,
+    skip,
+    setSelectedTaskId,
+  } = usePomodoroStore()
   const [opacity, setOpacity] = useState(() => {
     try {
       const saved = Number(localStorage.getItem('tickflow:widget-opacity'))
@@ -47,74 +44,10 @@ export function PomodoroMiniWidget() {
     return () => window.api.off('tasks-updated', onTasksUpdated)
   }, [queryClient])
 
-  const startSession = useMutation({
-    mutationFn: () =>
-      window.api.pomodoro.startSession({
-        taskId: selectedTaskId,
-        durationMinutes: MODE_CONFIG[mode].minutes,
-      }),
-    onSuccess: (session) => setActiveSessionId(session.id),
-  })
-
-  const completeSession = useMutation({
-    mutationFn: (sessionId: number) => window.api.pomodoro.completeSession(sessionId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pomodoro', 'sessions'] })
-      setActiveSessionId(null)
-    },
-  })
-
-  useEffect(() => {
-    if (!isRunning) return
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setIsRunning(false)
-          if (mode === 'focus' && activeSessionId !== null) {
-            completeSession.mutate(activeSessionId)
-          }
-          playCompletionChime()
-          if (typeof Notification !== 'undefined' && Notification.permission !== 'denied') {
-            new Notification('TickFlow Focus', {
-              body:
-                mode === 'focus'
-                  ? 'Focus session complete! Time for a short break.'
-                  : 'Break finished! Ready for your next focus block.',
-            })
-          }
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [isRunning, mode, activeSessionId, completeSession])
-
-  const totalSeconds = MODE_CONFIG[mode].minutes * 60
+  const totalSeconds = POMODORO_MODES[mode].minutes * 60
   const progressPct = Math.round(((totalSeconds - secondsLeft) / totalSeconds) * 100)
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
   const secs = String(secondsLeft % 60).padStart(2, '0')
-
-  const handleToggle = () => {
-    if (!isRunning && mode === 'focus' && activeSessionId === null) {
-      startSession.mutate()
-    }
-    setIsRunning((prev) => !prev)
-  }
-
-  const handleReset = () => {
-    setIsRunning(false)
-    setSecondsLeft(MODE_CONFIG[mode].minutes * 60)
-    setActiveSessionId(null)
-  }
-
-  const handleSkip = () => {
-    const nextMode: MiniMode = mode === 'focus' ? 'short_break' : 'focus'
-    setIsRunning(false)
-    setMode(nextMode)
-    setSecondsLeft(MODE_CONFIG[nextMode].minutes * 60)
-    setActiveSessionId(null)
-  }
 
   const handleCycleOpacity = async () => {
     const next = await window.api.widgets.setOpacity(getNextOpacity(opacity))
@@ -143,7 +76,7 @@ export function PomodoroMiniWidget() {
       >
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-text-secondary)]">
           <Timer size={12} className="text-[var(--color-primary)]" />
-          <span>{MODE_CONFIG[mode].label}</span>
+          <span>{POMODORO_MODES[mode].label}</span>
         </div>
 
         <div className="no-drag flex items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
@@ -201,7 +134,7 @@ export function PomodoroMiniWidget() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={handleToggle}
+              onClick={() => void toggleRun()}
               aria-label={isRunning ? 'Pause' : 'Start'}
               className="icon-touch w-8 h-8 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center hover:bg-[var(--color-primary-hover)]"
             >
@@ -210,7 +143,7 @@ export function PomodoroMiniWidget() {
 
             <button
               type="button"
-              onClick={handleReset}
+              onClick={reset}
               title="Reset"
               aria-label="Reset timer"
               className="icon-touch w-7 h-7 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center"
@@ -220,7 +153,7 @@ export function PomodoroMiniWidget() {
 
             <button
               type="button"
-              onClick={handleSkip}
+              onClick={skip}
               title="Switch Focus / Break"
               aria-label="Switch mode"
               className="icon-touch w-7 h-7 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center"

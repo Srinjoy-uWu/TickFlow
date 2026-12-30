@@ -1240,11 +1240,12 @@ pub async fn widget_open_pomodoro(app: AppHandle) -> Result<(), String> {
     )
     .title("TickFlow Focus")
     .inner_size(296.0, 176.0)
+    .position(80.0, 80.0)
     .resizable(false)
     .decorations(false)
     .transparent(true)
     .always_on_top(true)
-    .skip_taskbar(true)
+    .focused(true)
     .build()
     .map_err(|e| e.to_string())?;
 
@@ -1270,9 +1271,11 @@ pub async fn widget_open_tasks(app: AppHandle) -> Result<(), String> {
     .title("TickFlow Today")
     .inner_size(330.0, 440.0)
     .min_inner_size(260.0, 280.0)
+    .position(120.0, 120.0)
     .decorations(false)
     .transparent(true)
-    .skip_taskbar(true)
+    .always_on_top(true)
+    .focused(true)
     .build()
     .map_err(|e| e.to_string())?;
 

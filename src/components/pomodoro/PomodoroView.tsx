@@ -1,34 +1,32 @@
 import { useState, useEffect, useRef } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Play, Pause, RotateCcw, SkipForward, Volume2, VolumeX, PictureInPicture2 } from 'lucide-react'
 import { format } from 'date-fns'
-import { toast } from 'sonner'
 import { GlassSelect } from '@components/common/GlassSelect'
 import { GlidingTabs } from '@components/common/GlidingTabs'
+import { POMODORO_MODES, usePomodoroStore, type PomodoroMode } from '@stores/pomodoro.store'
 import type { PomodoroSession, Task } from '@/types'
 
-type TimerMode = 'focus' | 'short_break' | 'long_break'
 type AmbientSound = 'off' | 'white' | 'brown'
-
-const MODE_CONFIG: Record<TimerMode, { label: string; minutes: number; color: string }> = {
-  focus:       { label: 'Focus',       minutes: 25, color: '#4772FA' },
-  short_break: { label: 'Short Break', minutes: 5,  color: '#34C759' },
-  long_break:  { label: 'Long Break',  minutes: 15, color: '#7066EE' },
-}
 
 const CIRCLE_RADIUS = 104
 const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS
 
 /**
- * TickTick-style Pomodoro focus timer with task linking and offline Web Audio ambient noise.
+ * TickTick-style Pomodoro focus timer backed by a persistent global store
+ * so the countdown keeps running across tab switches and floating widgets.
  */
 export function PomodoroView() {
-  const queryClient = useQueryClient()
-  const [mode, setMode] = useState<TimerMode>('focus')
-  const [secondsLeft, setSecondsLeft] = useState(MODE_CONFIG.focus.minutes * 60)
-  const [isRunning, setIsRunning] = useState(false)
-  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
-  const [activeSessionId, setActiveSessionId] = useState<number | null>(null)
+  const {
+    mode,
+    secondsLeft,
+    isRunning,
+    selectedTaskId,
+    toggleRun,
+    reset,
+    switchMode,
+    setSelectedTaskId,
+  } = usePomodoroStore()
   const [ambient, setAmbient] = useState<AmbientSound>('off')
 
   const audioCtxRef = useRef<AudioContext | null>(null)
@@ -43,48 +41,6 @@ export function PomodoroView() {
     queryKey: ['pomodoro', 'sessions'],
     queryFn: () => window.api.pomodoro.getSessions(30),
   })
-
-  const startSession = useMutation({
-    mutationFn: () =>
-      window.api.pomodoro.startSession({
-        taskId: selectedTaskId,
-        durationMinutes: MODE_CONFIG[mode].minutes,
-      }),
-    onSuccess: (session) => {
-      setActiveSessionId(session.id)
-    },
-  })
-
-  const completeSession = useMutation({
-    mutationFn: (sessionId: number) => window.api.pomodoro.completeSession(sessionId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pomodoro', 'sessions'] })
-      setActiveSessionId(null)
-    },
-  })
-
-  // Countdown tick
-  useEffect(() => {
-    if (!isRunning) return
-
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setIsRunning(false)
-          if (mode === 'focus' && activeSessionId !== null) {
-            completeSession.mutate(activeSessionId)
-            toast.success('Focus session complete! Time for a break.')
-          } else {
-            toast.info('Break finished!')
-          }
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-
-    return () => window.clearInterval(timer)
-  }, [isRunning, mode, activeSessionId, completeSession])
 
   // Offline Web Audio ambient noise generator
   useEffect(() => {
@@ -139,27 +95,7 @@ export function PomodoroView() {
     return stopAudio
   }, [ambient])
 
-  const switchMode = (nextMode: TimerMode) => {
-    setIsRunning(false)
-    setActiveSessionId(null)
-    setMode(nextMode)
-    setSecondsLeft(MODE_CONFIG[nextMode].minutes * 60)
-  }
-
-  const handleToggleRun = () => {
-    if (!isRunning && mode === 'focus' && activeSessionId === null) {
-      startSession.mutate()
-    }
-    setIsRunning((prev) => !prev)
-  }
-
-  const handleReset = () => {
-    setIsRunning(false)
-    setActiveSessionId(null)
-    setSecondsLeft(MODE_CONFIG[mode].minutes * 60)
-  }
-
-  const totalSeconds = MODE_CONFIG[mode].minutes * 60
+  const totalSeconds = POMODORO_MODES[mode].minutes * 60
   const progress = 1 - secondsLeft / totalSeconds
   const dashOffset = CIRCLE_CIRCUMFERENCE * (1 - progress)
 
@@ -177,10 +113,10 @@ export function PomodoroView() {
       <div className="flex items-center gap-3 mb-8 flex-wrap justify-center">
         <GlidingTabs
           value={mode}
-          onChange={(val) => switchMode(val as TimerMode)}
-          options={(Object.keys(MODE_CONFIG) as TimerMode[]).map((key) => ({
+          onChange={(val) => switchMode(val as PomodoroMode)}
+          options={(Object.keys(POMODORO_MODES) as PomodoroMode[]).map((key) => ({
             value: key,
-            label: MODE_CONFIG[key].label,
+            label: POMODORO_MODES[key].label,
           }))}
         />
 
@@ -211,7 +147,7 @@ export function PomodoroView() {
             cy="120"
             r={CIRCLE_RADIUS}
             fill="none"
-            stroke={MODE_CONFIG[mode].color}
+            stroke={POMODORO_MODES[mode].color}
             strokeWidth="10"
             strokeLinecap="round"
             strokeDasharray={CIRCLE_CIRCUMFERENCE}
@@ -224,7 +160,7 @@ export function PomodoroView() {
             {mins}:{secs}
           </span>
           <span className="text-[11.5px] font-semibold uppercase tracking-[0.2em] text-[var(--color-text-secondary)]">
-            {MODE_CONFIG[mode].label}
+            {POMODORO_MODES[mode].label}
           </span>
         </div>
       </div>
@@ -233,16 +169,16 @@ export function PomodoroView() {
       <div className="flex items-center gap-3.5 mb-6">
         <button
           aria-label="Reset timer"
-          onClick={handleReset}
+          onClick={reset}
           className="icon-touch p-2.5 rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]"
         >
           <RotateCcw size={16} />
         </button>
 
         <button
-          onClick={handleToggleRun}
+          onClick={() => void toggleRun()}
           className="icon-touch inline-flex items-center gap-2 px-8 py-3 rounded-full text-[15px] font-semibold text-white"
-          style={{ backgroundColor: MODE_CONFIG[mode].color }}
+          style={{ backgroundColor: POMODORO_MODES[mode].color }}
         >
           <span key={String(isRunning)} className="animate-icon-blur flex items-center justify-center">
             {isRunning ? <Pause size={18} /> : <Play size={18} />}

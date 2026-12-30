@@ -1,6 +1,6 @@
 [package]
 name = "tickflow"
-version = "0.9.5"
+version = "0.9.6"
 description = "A free, open-source, local-first task manager for Windows — powered by Rust & Tauri."
 authors = ["TickFlow Contributors"]
 license = "MIT"

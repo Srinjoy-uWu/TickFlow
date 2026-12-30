@@ -36,7 +36,7 @@ const PRIORITY_FLAG: Record<Priority, string> = {
 export function TasksDesktopWidget() {
   const queryClient = useQueryClient()
   const [view, setView] = useState<WidgetView>('today')
-  const [pinned, setPinned] = useState(false)
+  const [pinned, setPinned] = useState(true)
   const [opacity, setOpacity] = useState(() => {
     try {
       const saved = Number(localStorage.getItem('tickflow:widget-opacity'))
