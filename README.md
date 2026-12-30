@@ -49,7 +49,7 @@ TickFlow ships with everything locked behind TickTick's paywall — for free, fo
 
 > **Windows 10 / 11 (x64)** — Standalone `.exe` installer. No account or internet connection required.
 
-1. Download the latest `TickFlow-Windows-x.x.x-Setup.exe` from the [**Releases page**](https://github.com/Srinjoy-uWu/TickFlow/releases) (or build it yourself below).
+1. Download the latest `TickFlow_0.9.5_x64-setup.exe` from the [**Releases page**](https://github.com/Srinjoy-uWu/TickFlow/releases) (or build it yourself below).
 2. Double-click the `.exe` installer, choose your install folder, and finish the setup wizard.
 3. Launch **TickFlow** from your Desktop or Start Menu shortcut.
 4. All your tasks, lists, and filters are stored locally at `%APPDATA%\TickFlow\tickflow.db` — upgrading to a newer `.exe` preserves your existing data.
@@ -90,15 +90,16 @@ Buy groceries tomorrow at 6pm !high #errands ^Personal
 
 | Layer | Technology |
 |-------|-----------|
-| Desktop | [Electron](https://www.electronjs.org/) 33 |
+| Desktop | [Tauri v2](https://v2.tauri.app/) + [Rust](https://www.rust-lang.org/) |
 | Frontend | [React](https://react.dev/) 18 + [TypeScript](https://www.typescriptlang.org/) |
-| Build | [electron-vite](https://electron-vite.org/) + [Vite](https://vitejs.dev/) |
-| Styling | [Tailwind CSS](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) |
-| Database | [SQLite](https://www.sqlite.org/) via [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) |
-| ORM | [Drizzle ORM](https://orm.drizzle.team/) |
-| State | [Zustand](https://zustand-demo.pmnd.rs/) |
-| NLP | [chrono-node](https://github.com/wanasit/chrono) |
-| Installer | [electron-builder](https://www.electron.build/) (NSIS) |
+| Build | [Vite](https://vitejs.dev/) + Cargo (`lto = "fat"`) |
+| Styling | [Tailwind CSS](https://tailwindcss.com/) (Aurora Glass) |
+| Charts & Streaks | `d3-scale` (`bklit`-style) + Trophy UI badges |
+| AI Chat | [@assistant-ui/react](https://www.assistant-ui.com/) |
+| Database | [SQLite](https://www.sqlite.org/) via `rusqlite` (local-first) |
+| Optional Sync | [Supabase](https://supabase.com/) (free-tier Postgres + Auth) |
+| State | [Zustand](https://zustand-demo.pmnd.rs/) + TanStack Query |
+| Installer | Tauri NSIS (`2.72 MiB`) |
 
 ---
 
