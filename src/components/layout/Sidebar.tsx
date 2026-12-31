@@ -607,7 +607,7 @@ function SidebarItem({ icon, label, isActive, onClick, badge }: SidebarItemProps
       className={`
         group flex items-center gap-2.5 w-full px-2.5
         min-h-[34px] text-[13.5px] rounded-lg
-        transition-all duration-150 active:scale-[0.99]
+        transition-[background-color,color,transform] duration-150 active:scale-[0.99]
         ${
           isActive
             ? 'bg-[var(--color-bg-hover)] text-[var(--color-text-primary)] font-medium shadow-sm'

@@ -156,7 +156,7 @@ export function TaskItem({ task }: TaskItemProps) {
         onKeyDown={(e) => e.key === 'Enter' && setSelectedTask(task.id)}
         className={`
           task-row group flex items-center gap-2 px-3 overflow-hidden
-          transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
+          transition-[transform,opacity,background-color,border-color,max-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
           ${
             isExiting
               ? 'max-h-0 min-h-0 py-0 my-0 opacity-0 scale-[0.95] border-0 pointer-events-none'
@@ -169,7 +169,7 @@ export function TaskItem({ task }: TaskItemProps) {
             : !isExiting && isSelected
             ? 'scale-[1.01] z-10 shadow-md bg-[var(--color-primary-light)] border border-[var(--color-primary)]/40 opacity-100'
             : !isExiting && hasFocus
-            ? 'scale-[0.985] opacity-70 blur-[0.8px] hover:blur-0 hover:opacity-100 hover:scale-100 border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08]'
+            ? 'scale-[0.99] opacity-70 hover:opacity-100 hover:scale-100 border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08]'
             : !isExiting
             ? 'border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] opacity-90 hover:opacity-100'
             : ''
@@ -428,7 +428,7 @@ function Checkbox({ checked, actionState, priority, onClick }: CheckboxProps) {
       onClick={onClick}
       className={`
         shrink-0 w-[18px] h-[18px] rounded-[5px] border-[1.8px] flex items-center justify-center
-        transition-all duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]
+        transition-[transform,background-color,border-color] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]
         active:scale-90 hover:scale-110
         ${isWontDo
           ? 'bg-rose-500 border-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.22)]'
@@ -493,7 +493,7 @@ function WontDoCheckbox({
       onClick={onClick}
       className={`
         shrink-0 w-[18px] h-[18px] rounded-[5px] border-[1.8px] flex items-center justify-center
-        transition-all duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]
+        transition-[transform,background-color,border-color] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]
         active:scale-90 hover:scale-110
         ${
           active

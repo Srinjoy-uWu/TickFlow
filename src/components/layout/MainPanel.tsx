@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpDown, BarChart2, Bot, Calendar, Columns3, Flame, GanttChart, List, PanelLeft, Settings, Timer } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
@@ -67,8 +67,8 @@ export function MainPanel() {
   const queryClient = useQueryClient()
   const quickAddInputRef = useRef<HTMLInputElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const contentWrapperRef = useRef<HTMLDivElement>(null)
   const elasticTimerRef = useRef<number | null>(null)
-  const [elasticOffset, setElasticOffset] = useState(0)
   const {
     activeSmartListId,
     activeListId,
@@ -289,26 +289,31 @@ export function MainPanel() {
       {/* Quick-add bar — pinned at the top like TickTick */}
       <QuickAddBar inputRef={quickAddInputRef} />
 
-      {/* Content with elastic pull overscroll */}
+      {/* Content with elastic pull overscroll (direct DOM transform for 144Hz zero-rerender) */}
       <div
         ref={scrollContainerRef}
         onWheel={(e) => {
           const el = scrollContainerRef.current
-          if (!el) return
+          const wrapper = contentWrapperRef.current
+          if (!el || !wrapper) return
           const atTop = el.scrollTop <= 0 && e.deltaY < 0
           const atBottom =
             el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0
           if (!atTop && !atBottom) return
           const delta = Math.max(-18, Math.min(18, -e.deltaY * 0.14))
-          setElasticOffset(delta)
+          wrapper.style.transform = `translate3d(0, ${delta}px, 0)`
           if (elasticTimerRef.current) window.clearTimeout(elasticTimerRef.current)
-          elasticTimerRef.current = window.setTimeout(() => setElasticOffset(0), 140)
+          elasticTimerRef.current = window.setTimeout(() => {
+            if (contentWrapperRef.current) {
+              contentWrapperRef.current.style.transform = 'translate3d(0, 0, 0)'
+            }
+          }, 140)
         }}
         className="flex-1 overflow-y-auto px-4 fluid-scroll"
       >
         <div
-          className="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ transform: `translateY(${elasticOffset}px)` }}
+          ref={contentWrapperRef}
+          className="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
         >
         {trimmedSearch ? (
           <TaskListView searchQuery={trimmedSearch} />

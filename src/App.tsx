@@ -28,8 +28,8 @@ export default function App() {
   const completionPrompt = usePomodoroStore((state) => state.completionPrompt)
   const [draggedCard, setDraggedCard] = useState<CardKey | null>(null)
   const [dropTargetCard, setDropTargetCard] = useState<CardKey | null>(null)
-  const [dragDelta, setDragDelta] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const dragStartRef = useRef<{ x: number; y: number; key: CardKey } | null>(null)
+  const dragRafRef = useRef<number | null>(null)
   const cardRefs = useRef<Record<CardKey, HTMLDivElement | null>>({
     sidebar: null,
     main: null,
@@ -186,12 +186,12 @@ export default function App() {
               style={
                 isDragging
                   ? {
-                      transform: `translate3d(${dragDelta.x}px, ${Math.max(-10, Math.min(10, dragDelta.y))}px, 0) scale(1.015)`,
-                      transition: 'box-shadow 200ms ease, opacity 200ms ease',
+                      transition: 'opacity 180ms ease',
+                      willChange: 'transform',
                     }
                   : undefined
               }
-              className={`${wrapperClass} rounded-2xl transition-all duration-300 ease-[var(--ease-fluid)] ${
+              className={`${wrapperClass} rounded-2xl transition-[transform,opacity] duration-300 ease-[var(--ease-fluid)] ${
                 isDragging
                   ? 'shadow-2xl ring-2 ring-[var(--color-primary)]/50 opacity-95 z-30'
                   : isDropTarget
@@ -209,30 +209,47 @@ export default function App() {
                   dragStartRef.current = { x: e.clientX, y: e.clientY, key: cardKey }
                   setDraggedCard(cardKey)
                   setDropTargetCard(null)
-                  setDragDelta({ x: 0, y: 0 })
                 }}
                 onPointerMove={(e) => {
                   const start = dragStartRef.current
                   if (!start || start.key !== cardKey) return
-                  setDragDelta({ x: e.clientX - start.x, y: e.clientY - start.y })
+                  const dx = e.clientX - start.x
+                  const dy = Math.max(-10, Math.min(10, e.clientY - start.y))
+                  const clientX = e.clientX
 
-                  let found: CardKey | null = null
-                  for (const otherKey of cardOrder) {
-                    if (otherKey === cardKey) continue
-                    const el = cardRefs.current[otherKey]
-                    if (!el) continue
-                    const rect = el.getBoundingClientRect()
-                    if (rect.width > 0 && e.clientX >= rect.left && e.clientX <= rect.right) {
-                      found = otherKey
-                      break
-                    }
+                  if (dragRafRef.current !== null) {
+                    window.cancelAnimationFrame(dragRafRef.current)
                   }
-                  setDropTargetCard(found)
+                  dragRafRef.current = window.requestAnimationFrame(() => {
+                    dragRafRef.current = null
+                    const draggedEl = cardRefs.current[cardKey]
+                    if (draggedEl) {
+                      draggedEl.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.015)`
+                    }
+                    let found: CardKey | null = null
+                    for (const otherKey of cardOrder) {
+                      if (otherKey === cardKey) continue
+                      const el = cardRefs.current[otherKey]
+                      if (!el) continue
+                      const rect = el.getBoundingClientRect()
+                      if (rect.width > 0 && clientX >= rect.left && clientX <= rect.right) {
+                        found = otherKey
+                        break
+                      }
+                    }
+                    setDropTargetCard((prev) => (prev === found ? prev : found))
+                  })
                 }}
                 onPointerUp={(e) => {
                   if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                     e.currentTarget.releasePointerCapture(e.pointerId)
                   }
+                  if (dragRafRef.current !== null) {
+                    window.cancelAnimationFrame(dragRafRef.current)
+                    dragRafRef.current = null
+                  }
+                  const draggedEl = cardRefs.current[cardKey]
+                  if (draggedEl) draggedEl.style.transform = ''
                   if (dropTargetCard && dropTargetCard !== cardKey) {
                     const next = [...cardOrder]
                     const fromIdx = next.indexOf(cardKey)
@@ -247,13 +264,17 @@ export default function App() {
                   dragStartRef.current = null
                   setDraggedCard(null)
                   setDropTargetCard(null)
-                  setDragDelta({ x: 0, y: 0 })
                 }}
                 onPointerCancel={() => {
+                  if (dragRafRef.current !== null) {
+                    window.cancelAnimationFrame(dragRafRef.current)
+                    dragRafRef.current = null
+                  }
+                  const draggedEl = cardRefs.current[cardKey]
+                  if (draggedEl) draggedEl.style.transform = ''
                   dragStartRef.current = null
                   setDraggedCard(null)
                   setDropTargetCard(null)
-                  setDragDelta({ x: 0, y: 0 })
                 }}
                 className="hidden md:flex items-center justify-center absolute top-1 left-1/2 -translate-x-1/2 z-20 w-9 h-3.5 rounded-full bg-[var(--color-bg-hover)]/90 text-[var(--color-text-secondary)] opacity-35 group-hover/card:opacity-100 cursor-grab active:cursor-grabbing transition-opacity duration-200 touch-none"
               >

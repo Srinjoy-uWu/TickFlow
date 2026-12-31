@@ -266,10 +266,11 @@ select:focus-visible {
   animation: iconBlurIn 260ms var(--ease-fluid) forwards;
 }
 
-/* Fluid scroll — smooth momentum without abrupt edge clipping */
+/* Fluid scroll — GPU-composited smooth scrolling without backdrop re-blurs */
 .fluid-scroll {
-  scroll-behavior: smooth;
   overscroll-behavior: contain;
+  will-change: scroll-position;
+  transform: translateZ(0);
 }
 
 .aurora-canvas {
@@ -294,14 +295,13 @@ select:focus-visible {
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid var(--color-border);
   border-radius: 16px;
+  transform: translateZ(0);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     0 8px 24px rgba(15, 23, 42, 0.06);
   transition:
-    border-color 280ms var(--ease-fluid),
-    background-color 280ms var(--ease-fluid),
-    box-shadow 280ms var(--ease-fluid),
-    transform 280ms var(--ease-fluid);
+    border-color 220ms var(--ease-fluid),
+    background-color 220ms var(--ease-fluid);
 }
 
 /* Interactive glass sheen applies ONLY to the focused/hovered card */
@@ -327,13 +327,12 @@ select:focus-visible {
 
 .task-row {
   border-radius: 12px;
-  contain: layout style;
+  contain: layout style paint;
   transition:
-    background-color 260ms var(--ease-fluid),
-    border-color 260ms var(--ease-fluid),
-    box-shadow 260ms var(--ease-fluid),
-    transform 260ms var(--ease-fluid),
-    opacity 260ms var(--ease-fluid);
+    background-color 200ms var(--ease-fluid),
+    border-color 200ms var(--ease-fluid),
+    transform 200ms var(--ease-fluid),
+    opacity 200ms var(--ease-fluid);
 }
 
 .task-row:hover {
@@ -406,7 +405,7 @@ button {
   border-radius: 8px;
   font-size: 12px;
   padding: 5px 11px;
-  transition: all 240ms var(--ease-fluid);
+  transition: background-color 200ms var(--ease-fluid), border-color 200ms var(--ease-fluid), color 200ms var(--ease-fluid);
 }
 
 .tickflow-calendar .rbc-toolbar button:hover,
