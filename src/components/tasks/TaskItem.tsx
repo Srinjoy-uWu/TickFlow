@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Flag, Calendar as CalendarIcon, Repeat, Sun, Trash2, CheckCircle2, CalendarPlus, XCircle } from 'lucide-react'
+import { Flag, Calendar as CalendarIcon, Repeat, Sun, Trash2, CheckCircle2, CalendarPlus } from 'lucide-react'
 import { addDays, format } from 'date-fns'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
@@ -183,13 +184,21 @@ export function TaskItem({ task }: TaskItemProps) {
           ⠿
         </span>
 
-        {/* Checkbox */}
-        <Checkbox
-          checked={task.completed || actionState === 'complete'}
-          actionState={actionState}
-          priority={task.priority}
-          onClick={handleCheckboxClick}
-        />
+        {/* 2 Checkboxes: Complete (green) + Won't Do (red) */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Checkbox
+            checked={task.completed || actionState === 'complete'}
+            actionState={actionState}
+            priority={task.priority}
+            onClick={handleCheckboxClick}
+          />
+          {!task.completed && (
+            <WontDoCheckbox
+              active={actionState === 'wontdo'}
+              onClick={handleWontDo}
+            />
+          )}
+        </div>
 
         {/* Title + meta row */}
         <div className="flex-1 min-w-0 py-0.5">
@@ -262,14 +271,6 @@ export function TaskItem({ task }: TaskItemProps) {
               <Flag size={13} />
             </QuickActionBtn>
             <QuickActionBtn
-              aria-label="Won't do"
-              title="Won't Do"
-              onClick={handleWontDo}
-              hoverColor="hover:text-rose-500"
-            >
-              <XCircle size={13} />
-            </QuickActionBtn>
-            <QuickActionBtn
               aria-label="Discard task"
               title="Discard Task"
               onClick={handleDelete}
@@ -281,66 +282,80 @@ export function TaskItem({ task }: TaskItemProps) {
         )}
       </div>
 
-      {/* Right-click context menu */}
-      {isContextOpen && contextMenu && (
-        <div
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          onClick={(e) => e.stopPropagation()}
-          onContextMenu={(e) => e.preventDefault()}
-          className="fixed z-50 w-44 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-popover)] shadow-2xl py-1.5 text-[12.5px] animate-fade-scale"
-        >
-          <ContextMenuItem
-            icon={<CheckCircle2 size={13} />}
-            label={task.completed ? 'Mark Incomplete' : 'Mark Complete'}
-            onClick={() => { setContextMenu(null); toggleComplete.mutate() }}
-          />
-          <ContextMenuItem
-            icon={<Sun size={13} />}
-            label="Schedule Today"
-            onClick={() => {
-              setContextMenu(null)
-              updateTask.mutate({ dueDate: format(new Date(), 'yyyy-MM-dd') })
-            }}
-          />
-          <ContextMenuItem
-            icon={<CalendarPlus size={13} />}
-            label="Schedule Tomorrow"
-            onClick={() => {
-              setContextMenu(null)
-              updateTask.mutate({ dueDate: format(addDays(new Date(), 1), 'yyyy-MM-dd') })
-            }}
-          />
-          <div className="my-1 border-t border-[var(--color-border)]" />
-          <div className="px-3 py-1 flex items-center justify-between">
-            <span className="text-[11px] text-[var(--color-text-secondary)]">Priority</span>
-            <div className="flex items-center gap-1">
-              {(['none', 'low', 'medium', 'high'] as Priority[]).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  title={p}
-                  onClick={() => {
-                    setContextMenu(null)
-                    updateTask.mutate({ priority: p })
-                  }}
-                  className={`p-1 rounded hover:bg-[var(--color-bg-hover)] ${
-                    task.priority === p ? 'bg-[var(--color-bg-hover)]' : ''
-                  } ${p === 'none' ? 'text-[var(--color-text-secondary)]' : PRIORITY_BG[p]}`}
-                >
-                  <Flag size={11} fill={p === 'none' ? 'none' : 'currentColor'} />
-                </button>
-              ))}
+      {/* Right-click context menu — portaled to document.body so fixed coords match cursor */}
+      {isContextOpen &&
+        contextMenu &&
+        createPortal(
+          <div
+            style={{ top: contextMenu.y, left: contextMenu.x }}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+            className="fixed z-[120] w-44 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-popover)] shadow-2xl py-1.5 text-[12.5px] animate-fade-scale"
+          >
+            <ContextMenuItem
+              icon={<CheckCircle2 size={13} />}
+              label={task.completed ? 'Mark Incomplete' : 'Mark Complete'}
+              onClick={() => {
+                setContextMenu(null)
+                setContextMenuTaskId(null)
+                toggleComplete.mutate()
+              }}
+            />
+            <ContextMenuItem
+              icon={<Sun size={13} />}
+              label="Schedule Today"
+              onClick={() => {
+                setContextMenu(null)
+                setContextMenuTaskId(null)
+                updateTask.mutate({ dueDate: format(new Date(), 'yyyy-MM-dd') })
+              }}
+            />
+            <ContextMenuItem
+              icon={<CalendarPlus size={13} />}
+              label="Schedule Tomorrow"
+              onClick={() => {
+                setContextMenu(null)
+                setContextMenuTaskId(null)
+                updateTask.mutate({ dueDate: format(addDays(new Date(), 1), 'yyyy-MM-dd') })
+              }}
+            />
+            <div className="my-1 border-t border-[var(--color-border)]" />
+            <div className="px-3 py-1 flex items-center justify-between">
+              <span className="text-[11px] text-[var(--color-text-secondary)]">Priority</span>
+              <div className="flex items-center gap-1">
+                {(['none', 'low', 'medium', 'high'] as Priority[]).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    title={p}
+                    onClick={() => {
+                      setContextMenu(null)
+                      setContextMenuTaskId(null)
+                      updateTask.mutate({ priority: p })
+                    }}
+                    className={`p-1 rounded hover:bg-[var(--color-bg-hover)] ${
+                      task.priority === p ? 'bg-[var(--color-bg-hover)]' : ''
+                    } ${p === 'none' ? 'text-[var(--color-text-secondary)]' : PRIORITY_BG[p]}`}
+                  >
+                    <Flag size={11} fill={p === 'none' ? 'none' : 'currentColor'} />
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <div className="my-1 border-t border-[var(--color-border)]" />
-          <ContextMenuItem
-            icon={<Trash2 size={13} />}
-            label="Delete Task"
-            danger
-            onClick={() => { setContextMenu(null); deleteTask.mutate() }}
-          />
-        </div>
-      )}
+            <div className="my-1 border-t border-[var(--color-border)]" />
+            <ContextMenuItem
+              icon={<Trash2 size={13} />}
+              label="Delete Task"
+              danger
+              onClick={() => {
+                setContextMenu(null)
+                setContextMenuTaskId(null)
+                deleteTask.mutate()
+              }}
+            />
+          </div>,
+          document.body
+        )}
     </>
   )
 }
@@ -459,6 +474,48 @@ function Checkbox({ checked, actionState, priority, onClick }: CheckboxProps) {
           />
         </svg>
       ) : null}
+    </button>
+  )
+}
+
+function WontDoCheckbox({
+  active,
+  onClick,
+}: {
+  active: boolean
+  onClick: (e: React.MouseEvent) => void
+}) {
+  return (
+    <button
+      type="button"
+      title="I won't do this"
+      aria-label="I won't do this"
+      onClick={onClick}
+      className={`
+        shrink-0 w-[18px] h-[18px] rounded-[5px] border-[1.8px] flex items-center justify-center
+        transition-all duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]
+        active:scale-90 hover:scale-110
+        ${
+          active
+            ? 'bg-rose-500 border-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.25)]'
+            : 'border-rose-500/60 hover:border-rose-500 hover:bg-rose-500/15'
+        }
+      `}
+    >
+      <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
+        <path
+          d="M2.2 2.2L7.8 7.8"
+          stroke={active ? 'white' : 'rgba(244, 63, 94, 0.7)'}
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+        <path
+          d="M7.8 2.2L2.2 7.8"
+          stroke={active ? 'white' : 'rgba(244, 63, 94, 0.7)'}
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+      </svg>
     </button>
   )
 }
