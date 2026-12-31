@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Flag, Calendar as CalendarIcon, Repeat, Sun, Trash2, CheckCircle2, CalendarPlus } from 'lucide-react'
+import { Flag, Calendar as CalendarIcon, Repeat, Sun, Trash2, CheckCircle2, CalendarPlus, CircleDot } from 'lucide-react'
 import { addDays, format } from 'date-fns'
 import { toast } from 'sonner'
 import { useUIStore } from '@stores/ui.store'
@@ -63,8 +63,15 @@ export function TaskItem({ task }: TaskItemProps) {
     onSuccess: invalidateTasks,
   })
 
+  const isOverdue = Boolean(
+    !task.completed &&
+    !task.wontDo &&
+    task.dueDate &&
+    formatDueDateInfo(task.dueDate, task.completed).status === 'overdue'
+  )
+
   const updateTask = useMutation({
-    mutationFn: (patch: { dueDate?: string; priority?: Priority }) =>
+    mutationFn: (patch: { dueDate?: string; priority?: Priority; wontDo?: boolean }) =>
       window.api.tasks.update({ id: task.id, ...patch }),
     onSuccess: invalidateTasks,
   })
@@ -104,6 +111,10 @@ export function TaskItem({ task }: TaskItemProps) {
 
   const handleCheckboxClick = (e: React.MouseEvent) => {
     e.stopPropagation()
+    if (task.wontDo) {
+      updateTask.mutate({ wontDo: false })
+      return
+    }
     if (!task.completed) {
       setActionState('complete')
       setIsExiting(true)
@@ -113,15 +124,6 @@ export function TaskItem({ task }: TaskItemProps) {
     } else {
       toggleComplete.mutate()
     }
-  }
-  const handleWontDo = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    setActionState('wontdo')
-    setIsExiting(true)
-    window.setTimeout(() => {
-      if (!task.completed) toggleComplete.mutate()
-      else deleteTask.mutate()
-    }, 280)
   }
   const handleScheduleToday = (e: React.MouseEvent) => { e.stopPropagation(); updateTask.mutate({ dueDate: format(new Date(), 'yyyy-MM-dd') }) }
   const handleCyclePriority  = (e: React.MouseEvent) => { e.stopPropagation(); updateTask.mutate({ priority: getNextPriority(task.priority) }) }
@@ -184,28 +186,22 @@ export function TaskItem({ task }: TaskItemProps) {
           ⠿
         </span>
 
-        {/* 2 Checkboxes: Complete (green) + Won't Do (red) */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Checkbox
-            checked={task.completed || actionState === 'complete'}
-            actionState={actionState}
-            priority={task.priority}
-            onClick={handleCheckboxClick}
-          />
-          {!task.completed && (
-            <WontDoCheckbox
-              active={actionState === 'wontdo'}
-              onClick={handleWontDo}
-            />
-          )}
-        </div>
+        {/* Single Checkbox: Complete (green), Incomplete/Overdue (red cross), Won't Do (grey dot) */}
+        <Checkbox
+          checked={task.completed || actionState === 'complete'}
+          isOverdue={isOverdue}
+          isWontDo={Boolean(task.wontDo)}
+          actionState={actionState}
+          priority={task.priority}
+          onClick={handleCheckboxClick}
+        />
 
         {/* Title + meta row */}
         <div className="flex-1 min-w-0 py-0.5">
           <span
             className={`
               block text-[13.5px] leading-snug truncate transition-colors duration-200
-              ${(task.completed || actionState === 'complete' || actionState === 'wontdo')
+              ${(task.completed || task.wontDo || actionState === 'complete')
                 ? 'line-through text-[var(--color-text-secondary)]'
                 : 'text-[var(--color-text-primary)]'
               }
@@ -301,6 +297,17 @@ export function TaskItem({ task }: TaskItemProps) {
                 toggleComplete.mutate()
               }}
             />
+            {!task.completed && (
+              <ContextMenuItem
+                icon={<CircleDot size={13} className="text-slate-400" />}
+                label={task.wontDo ? "Undo Won't do" : "Won't do / Skip"}
+                onClick={() => {
+                  setContextMenu(null)
+                  setContextMenuTaskId(null)
+                  updateTask.mutate({ wontDo: !task.wontDo })
+                }}
+              />
+            )}
             <ContextMenuItem
               icon={<Sun size={13} />}
               label="Schedule Today"
@@ -406,6 +413,8 @@ function QuickActionBtn({ hoverColor, children, ...rest }: QuickActionBtnProps) 
 
 interface CheckboxProps {
   checked: boolean
+  isOverdue: boolean
+  isWontDo: boolean
   actionState: 'idle' | 'complete' | 'wontdo' | 'discard'
   priority: Priority
   onClick: (e: React.MouseEvent) => void
@@ -418,50 +427,36 @@ const CHECKBOX_BORDER: Record<Priority, string> = {
   high:   'border-[var(--color-priority-high)]',
 }
 
-function Checkbox({ checked, actionState, priority, onClick }: CheckboxProps) {
-  const isWontDo = actionState === 'wontdo'
+function Checkbox({ checked, isOverdue, isWontDo, actionState, priority, onClick }: CheckboxProps) {
   const isDiscard = actionState === 'discard'
 
   return (
     <button
-      aria-label={checked ? 'Mark incomplete' : 'Mark complete'}
+      aria-label={
+        checked
+          ? 'Mark incomplete'
+          : isWontDo
+          ? "Undo won't do"
+          : 'Mark complete'
+      }
       onClick={onClick}
       className={`
         shrink-0 w-[18px] h-[18px] rounded-[5px] border-[1.8px] flex items-center justify-center
         transition-[transform,background-color,border-color] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]
         active:scale-90 hover:scale-110
-        ${isWontDo
-          ? 'bg-rose-500 border-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.22)]'
+        ${checked
+          ? 'bg-[var(--color-success)] border-[var(--color-success)] shadow-[0_0_0_4px_rgba(52,199,89,0.22)]'
+          : isWontDo
+          ? 'bg-slate-400/20 border-slate-400/80 hover:border-slate-300'
           : isDiscard
           ? 'bg-slate-400/20 border-slate-400 shadow-[0_0_0_4px_rgba(148,163,184,0.20)]'
-          : checked
-          ? 'bg-[var(--color-success)] border-[var(--color-success)] shadow-[0_0_0_4px_rgba(52,199,89,0.22)]'
+          : isOverdue
+          ? 'bg-rose-500/15 border-rose-500 hover:bg-[var(--color-success)]/20 hover:border-[var(--color-success)]'
           : `${CHECKBOX_BORDER[priority]} hover:border-[var(--color-success)]`
         }
       `}
     >
-      {isWontDo ? (
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-          <path
-            d="M2 2L8 8"
-            stroke="white"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeDasharray={24}
-            style={{ animation: 'drawStroke 220ms var(--ease-fluid) forwards' }}
-          />
-          <path
-            d="M8 2L2 8"
-            stroke="white"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeDasharray={24}
-            style={{ animation: 'drawStroke 220ms var(--ease-fluid) 80ms backwards' }}
-          />
-        </svg>
-      ) : isDiscard ? (
-        <span className="w-2 h-2 rounded-full bg-slate-400 animate-pulse" />
-      ) : checked ? (
+      {checked ? (
         <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
           <path
             d="M1 4L3.5 6.5L9 1"
@@ -473,49 +468,26 @@ function Checkbox({ checked, actionState, priority, onClick }: CheckboxProps) {
             style={{ animation: 'drawStroke 260ms var(--ease-fluid) forwards' }}
           />
         </svg>
+      ) : isWontDo ? (
+        <span className="w-2 h-2 rounded-full bg-slate-400" />
+      ) : isDiscard ? (
+        <span className="w-2 h-2 rounded-full bg-slate-400 animate-pulse" />
+      ) : isOverdue ? (
+        <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
+          <path
+            d="M2.2 2.2L7.8 7.8"
+            stroke="rgb(244, 63, 94)"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M7.8 2.2L2.2 7.8"
+            stroke="rgb(244, 63, 94)"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
       ) : null}
-    </button>
-  )
-}
-
-function WontDoCheckbox({
-  active,
-  onClick,
-}: {
-  active: boolean
-  onClick: (e: React.MouseEvent) => void
-}) {
-  return (
-    <button
-      type="button"
-      title="I won't do this"
-      aria-label="I won't do this"
-      onClick={onClick}
-      className={`
-        shrink-0 w-[18px] h-[18px] rounded-[5px] border-[1.8px] flex items-center justify-center
-        transition-[transform,background-color,border-color] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)]
-        active:scale-90 hover:scale-110
-        ${
-          active
-            ? 'bg-rose-500 border-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.25)]'
-            : 'border-rose-500/60 hover:border-rose-500 hover:bg-rose-500/15'
-        }
-      `}
-    >
-      <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
-        <path
-          d="M2.2 2.2L7.8 7.8"
-          stroke={active ? 'white' : 'rgba(244, 63, 94, 0.7)'}
-          strokeWidth="1.7"
-          strokeLinecap="round"
-        />
-        <path
-          d="M7.8 2.2L2.2 7.8"
-          stroke={active ? 'white' : 'rgba(244, 63, 94, 0.7)'}
-          strokeWidth="1.7"
-          strokeLinecap="round"
-        />
-      </svg>
     </button>
   )
 }

@@ -26,6 +26,7 @@ export interface Task {
   durationMinutes: number | null
   completed: boolean
   completedAt: string | null   // ISO 8601 datetime string
+  wontDo?: boolean
   recurrenceRule: string | null
   tags: string[]
   sortOrder: number
@@ -51,6 +52,7 @@ export interface CreateTaskInput {
 export interface UpdateTaskInput extends Partial<CreateTaskInput> {
   id: number
   completed?: boolean
+  wontDo?: boolean
   kanbanColumn?: string
 }
 

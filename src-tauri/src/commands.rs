@@ -40,6 +40,7 @@ pub struct UpdateTaskInput {
     pub due_time: Option<String>,
     pub duration_minutes: Option<i64>,
     pub completed: Option<bool>,
+    pub wont_do: Option<bool>,
     pub recurrence_rule: Option<String>,
     pub tags: Option<Vec<String>>,
     pub kanban_column: Option<String>,
@@ -333,6 +334,7 @@ pub fn tasks_get_by_smart_list(
         "tomorrow" => format!("SELECT {TASK_COLS} FROM tasks WHERE due_date = '{tomorrow}' AND completed = 0 AND parent_task_id IS NULL ORDER BY sort_order ASC, id DESC"),
         "next7days" => format!("SELECT {TASK_COLS} FROM tasks WHERE due_date >= '{today}' AND due_date <= '{next7}' AND completed = 0 AND parent_task_id IS NULL ORDER BY due_date ASC, sort_order ASC"),
         "high-priority" => format!("SELECT {TASK_COLS} FROM tasks WHERE priority = 'high' AND completed = 0 AND parent_task_id IS NULL ORDER BY sort_order ASC, id DESC"),
+        "incomplete" => format!("SELECT {TASK_COLS} FROM tasks WHERE due_date IS NOT NULL AND due_date < '{today}' AND completed = 0 AND wont_do = 0 AND parent_task_id IS NULL ORDER BY due_date DESC, sort_order ASC, id DESC"),
         "completed" => format!("SELECT {TASK_COLS} FROM tasks WHERE completed = 1 AND parent_task_id IS NULL ORDER BY completed_at DESC, id DESC"),
         _ => format!("SELECT {TASK_COLS} FROM tasks WHERE completed = 0 AND parent_task_id IS NULL ORDER BY sort_order ASC, id DESC"),
     };
@@ -409,6 +411,11 @@ pub fn tasks_update(state: State<DbState>, input: UpdateTaskInput) -> Result<Tas
     let due_time = input.due_time.or(existing.due_time);
     let duration_minutes = input.duration_minutes.or(existing.duration_minutes);
     let completed = input.completed.unwrap_or(existing.completed);
+    let wont_do = if completed {
+        false
+    } else {
+        input.wont_do.unwrap_or(existing.wont_do)
+    };
     let completed_at = if completed {
         existing.completed_at.or_else(|| Some(now.clone()))
     } else {
@@ -420,7 +427,7 @@ pub fn tasks_update(state: State<DbState>, input: UpdateTaskInput) -> Result<Tas
     let kanban_column = input.kanban_column.unwrap_or(existing.kanban_column);
 
     conn.execute(
-        "UPDATE tasks SET title=?1, description=?2, list_id=?3, priority=?4, due_date=?5, start_date=?6, due_time=?7, duration_minutes=?8, completed=?9, completed_at=?10, recurrence_rule=?11, tags_json=?12, kanban_column=?13, updated_at=?14 WHERE id=?15",
+        "UPDATE tasks SET title=?1, description=?2, list_id=?3, priority=?4, due_date=?5, start_date=?6, due_time=?7, duration_minutes=?8, completed=?9, completed_at=?10, recurrence_rule=?11, tags_json=?12, kanban_column=?13, updated_at=?14, wont_do=?15 WHERE id=?16",
         params![
             title.trim(),
             description,
@@ -436,6 +443,7 @@ pub fn tasks_update(state: State<DbState>, input: UpdateTaskInput) -> Result<Tas
             tags_json,
             kanban_column,
             now,
+            if wont_do { 1 } else { 0 },
             input.id
         ],
     )
@@ -456,9 +464,10 @@ pub fn tasks_toggle_complete(state: State<DbState>, task_id: i64) -> Result<Task
     let now = now_iso();
     let completed_at = if next { Some(now.clone()) } else { None };
     let kanban = if next { "done" } else { "todo" };
+    let wont_do = if next { 0 } else if existing.wont_do { 1 } else { 0 };
     conn.execute(
-        "UPDATE tasks SET completed=?1, completed_at=?2, kanban_column=?3, updated_at=?4 WHERE id=?5",
-        params![if next { 1 } else { 0 }, completed_at, kanban, now, task_id],
+        "UPDATE tasks SET completed=?1, completed_at=?2, kanban_column=?3, updated_at=?4, wont_do=?5 WHERE id=?6",
+        params![if next { 1 } else { 0 }, completed_at, kanban, now, wont_do, task_id],
     )
     .map_err(|e| e.to_string())?;
     query_task_by_id(&conn, task_id)

@@ -25,6 +25,7 @@ pub struct Task {
     pub duration_minutes: Option<i64>,
     pub completed: bool,
     pub completed_at: Option<String>,
+    pub wont_do: bool,
     pub recurrence_rule: Option<String>,
     pub tags: Vec<String>,
     pub sort_order: i64,
@@ -161,6 +162,7 @@ impl DbState {
                 duration_minutes INTEGER,
                 completed INTEGER NOT NULL DEFAULT 0,
                 completed_at TEXT,
+                wont_do INTEGER NOT NULL DEFAULT 0,
                 recurrence_rule TEXT,
                 tags_json TEXT NOT NULL DEFAULT '[]',
                 sort_order INTEGER NOT NULL DEFAULT 0,
@@ -205,6 +207,11 @@ impl DbState {
             );
             ",
         )?;
+        // Idempotent migration for existing databases
+        let _ = conn.execute(
+            "ALTER TABLE tasks ADD COLUMN wont_do INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
         Ok(())
     }
 }
@@ -233,6 +240,7 @@ pub fn row_to_task(row: &rusqlite::Row) -> Result<Task> {
     let tags_json: String = row.get(13)?;
     let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
     let completed_int: i64 = row.get(10)?;
+    let wont_do_int: i64 = row.get(18).unwrap_or(0);
     Ok(Task {
         id: row.get(0)?,
         title: row.get(1)?,
@@ -246,6 +254,7 @@ pub fn row_to_task(row: &rusqlite::Row) -> Result<Task> {
         duration_minutes: row.get(9)?,
         completed: completed_int != 0,
         completed_at: row.get(11)?,
+        wont_do: wont_do_int != 0,
         recurrence_rule: row.get(12)?,
         tags,
         sort_order: row.get(14)?,
@@ -255,7 +264,7 @@ pub fn row_to_task(row: &rusqlite::Row) -> Result<Task> {
     })
 }
 
-pub const TASK_COLS: &str = "id, title, description, list_id, parent_task_id, priority, due_date, start_date, due_time, duration_minutes, completed, completed_at, recurrence_rule, tags_json, sort_order, kanban_column, created_at, updated_at";
+pub const TASK_COLS: &str = "id, title, description, list_id, parent_task_id, priority, due_date, start_date, due_time, duration_minutes, completed, completed_at, recurrence_rule, tags_json, sort_order, kanban_column, created_at, updated_at, wont_do";
 
 pub fn query_task_by_id(conn: &Connection, id: i64) -> Result<Option<Task>> {
     let mut stmt = conn.prepare(&format!("SELECT {TASK_COLS} FROM tasks WHERE id = ?1"))?;

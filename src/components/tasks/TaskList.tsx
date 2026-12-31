@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CheckCircle2, Search } from 'lucide-react'
 import { useUIStore } from '@stores/ui.store'
-import { sortTasks, splitActiveAndCompleted } from '@lib/taskUtils'
+import { formatDueDateInfo, sortTasks, splitActiveAndCompleted } from '@lib/taskUtils'
 import { KanbanBoard } from '@components/kanban/KanbanBoard'
 import { TimelineView } from '@components/calendar/TimelineView'
 import type { SmartListId, Task } from '@/types'
@@ -68,13 +68,28 @@ export function TaskList({
   }
 
   const { active, completed } = splitActiveAndCompleted(tasks)
-  const sortedActive = sortTasks(active, sortBy)
+  const normalActive = active.filter(
+    (t) =>
+      !t.wontDo &&
+      !(t.dueDate && formatDueDateInfo(t.dueDate, t.completed).status === 'overdue')
+  )
+  const wontDoTasks = active.filter((t) => t.wontDo)
+  const sortedActive = sortTasks(normalActive, sortBy)
+  const sortedWontDo = sortTasks(wontDoTasks, sortBy)
 
   return (
     <div className="py-1.5 space-y-0.5">
       {sortedActive.map((task) => (
         <TaskItem key={task.id} task={task} />
       ))}
+
+      {sortedWontDo.length > 0 && (
+        <div className="pt-1.5 space-y-0.5">
+          {sortedWontDo.map((task) => (
+            <TaskItem key={task.id} task={task} />
+          ))}
+        </div>
+      )}
 
       {completed.length > 0 && <CompletedSection tasks={completed} />}
     </div>

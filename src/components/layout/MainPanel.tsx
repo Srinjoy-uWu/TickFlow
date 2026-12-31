@@ -6,6 +6,7 @@ import { GlassSelect } from '@components/common/GlassSelect'
 import { TaskList as TaskListView } from '@components/tasks/TaskList'
 import { QuickAddBar } from '@components/tasks/QuickAddBar'
 import { CompletedTasksStack } from '@components/tasks/CompletedTasksStack'
+import { IncompleteTasksSection } from '@components/tasks/IncompleteTasksSection'
 import { GlidingTabs } from '@components/common/GlidingTabs'
 import type { TaskSortBy } from '@lib/taskUtils'
 import type { TaskList, ViewType } from '@/types'
@@ -329,6 +330,7 @@ export function MainPanel() {
         </div>
       </div>
 
+      <IncompleteTasksSection />
       <CompletedTasksStack />
     </main>
   )
